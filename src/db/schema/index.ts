@@ -11,3 +11,4 @@ export * from "./finance";
 export * from "./notifications";
 export * from "./teams";
 export * from "./monitoring";
+export * from "./quotations";

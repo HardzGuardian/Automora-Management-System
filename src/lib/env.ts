@@ -25,6 +25,12 @@ const schema = z.object({
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default(".data/uploads"),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(10485760),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  CHROMIUM_EXECUTABLE_PATH: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

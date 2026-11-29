@@ -6,11 +6,12 @@ import type { Actor } from "@/lib/auth/actor";
 import { loadActor } from "@/lib/auth/load-actor";
 import { addDays, overdueCondition, todayInTz, upcomingCondition } from "@/lib/dates";
 import { listInvoices } from "@/modules/finance";
+import { expireOverdueQuotationsForCompany } from "@/modules/quotations";
 import { deliver } from "./service";
 
 export type ReminderFailure = { companyId: string; section: string; message: string };
 export type ReminderResult = { companies: number; failures: ReminderFailure[] };
-export type ReminderSection = "tasks" | "projects" | "invoices";
+export type ReminderSection = "tasks" | "projects" | "invoices" | "quotations";
 
 const DUE_SOON_DAYS = 2;
 const PROJECT_DUE_DAYS = 3;
@@ -143,6 +144,9 @@ const SECTIONS: Record<ReminderSection, (companyId: string, today: string) => Pr
   tasks: taskReminders,
   projects: projectReminders,
   invoices: invoiceReminders,
+  quotations: async (companyId, today) => {
+    await expireOverdueQuotationsForCompany(companyId, today);
+  },
 };
 
 /**
@@ -160,7 +164,7 @@ export async function runReminders(
   const failures: ReminderFailure[] = [];
   for (const c of list) {
     const today = todayInTz(c.timezone, opts.now);
-    for (const section of opts.sections ?? (["tasks", "projects", "invoices"] as ReminderSection[])) {
+    for (const section of opts.sections ?? (["tasks", "projects", "invoices", "quotations"] as ReminderSection[])) {
       try {
         await opts.onCompany?.(c.id);
         await SECTIONS[section](c.id, today);

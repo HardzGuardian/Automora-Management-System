@@ -7,6 +7,7 @@ export const PATHS = {
   projects: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   tasks: "M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9",
   documents: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6",
+  quotations: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 12h6 M9 16h4",
   clients: "M3 8h18v11H3z M8 8V5h8v3 M3 13h18",
   // An ID card: one person with their details, for the employee directory.
   employees: "M3 5h18v14H3z M9 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M5.5 16.5a3.5 3.5 0 0 1 7 0 M15 9h3 M15 13h3",

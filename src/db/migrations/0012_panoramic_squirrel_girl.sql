@@ -1,0 +1,1 @@
+ALTER TABLE "quotations" ADD COLUMN "public_token_encrypted" text;

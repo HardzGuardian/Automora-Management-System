@@ -67,6 +67,18 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   "finance.reports.read": "View finance reports",
   "finance.reports.export": "Export finance reports",
   "finance.notifications.receive": "Receive finance notifications",
+
+  "quotation.view": "View quotations",
+  "quotation.create": "Create draft quotations",
+  "quotation.edit_draft": "Edit draft quotations",
+  "quotation.approve": "Approve quotations before sending",
+  "quotation.send": "Send quotations by email or WhatsApp",
+  "quotation.cancel": "Cancel quotations",
+  "quotation.view_cost_or_margin": "View internal cost and margin on quotations",
+  "quotation.manage_services": "Manage the service catalogue",
+  "quotation.manage_templates": "Manage HTML quotation templates",
+  "quotation.convert_project": "Convert accepted quotations into projects",
+  "quotation.view_communications": "View quotation email and WhatsApp history",
 };
 
 /** The heading a permission is listed under. Finance is split by its second segment. */
@@ -93,4 +105,5 @@ export const AREA_TITLES: Record<string, string> = {
   "finance.categories": "Expense categories",
   "finance.reports": "Finance reports",
   "finance.notifications": "Finance notifications",
+  quotation: "Quotations",
 };

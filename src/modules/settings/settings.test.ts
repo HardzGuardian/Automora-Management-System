@@ -75,12 +75,30 @@ describe("timezone drives 'today' (AC-07)", () => {
 describe("preferences", () => {
   it("returns defaults, saves valid values and audits", async () => {
     const a = await admin();
-    expect(await getPreferences(a.actor)).toEqual({ "tasks.defaultPriority": "Medium", "invoices.defaultDueDays": 30, "finance.requireSecondConfirmer": false });
+    expect(await getPreferences(a.actor)).toEqual({
+      "tasks.defaultPriority": "Medium",
+      "invoices.defaultDueDays": 30,
+      "finance.requireSecondConfirmer": false,
+      "quotations.defaultValidDays": 14,
+      "quotations.requireApproval": false,
+    });
     const saved = await updatePreferences(a.actor, { "tasks.defaultPriority": "High", "invoices.defaultDueDays": 15 });
-    expect(saved).toEqual({ "tasks.defaultPriority": "High", "invoices.defaultDueDays": 15, "finance.requireSecondConfirmer": false });
+    expect(saved).toEqual({
+      "tasks.defaultPriority": "High",
+      "invoices.defaultDueDays": 15,
+      "finance.requireSecondConfirmer": false,
+      "quotations.defaultValidDays": 14,
+      "quotations.requireApproval": false,
+    });
     expect(await getPreferences(a.actor)).toEqual(saved);
     // partial update keeps the rest
-    expect(await updatePreferences(a.actor, { "invoices.defaultDueDays": 45 })).toEqual({ "tasks.defaultPriority": "High", "invoices.defaultDueDays": 45, "finance.requireSecondConfirmer": false });
+    expect(await updatePreferences(a.actor, { "invoices.defaultDueDays": 45 })).toEqual({
+      "tasks.defaultPriority": "High",
+      "invoices.defaultDueDays": 45,
+      "finance.requireSecondConfirmer": false,
+      "quotations.defaultValidDays": 14,
+      "quotations.requireApproval": false,
+    });
     const logs = await db.select().from(activityLogs).where(eq(activityLogs.companyId, a.company.id));
     expect(logs.filter((l) => l.action === "settings.preferences_updated")).toHaveLength(2);
   });
@@ -109,7 +127,7 @@ describe("numbering (read-only)", () => {
     const rows = await getNumbering(w.manager);
     expect(rows.find((r) => r.kind === "TSK")).toMatchObject({ label: "Tasks", next: "TSK-000003" });
     expect(rows.find((r) => r.kind === "PRJ")!.next).toBe("PRJ-000001");
-    expect(rows.map((r) => r.kind)).toEqual(["TSK", "PRJ", "CLI", "EMP", "INV", "EXP"]);
+    expect(rows.map((r) => r.kind)).toEqual(["TSK", "PRJ", "CLI", "EMP", "INV", "EXP", "QUO"]);
   });
 });
 

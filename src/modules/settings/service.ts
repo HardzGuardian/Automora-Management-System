@@ -83,6 +83,8 @@ const PREFS = {
   "tasks.defaultPriority": { schema: z.enum(["Low", "Medium", "High", "Critical"]), fallback: "Medium" as string | number | boolean },
   "invoices.defaultDueDays": { schema: z.number().int().min(0).max(365), fallback: 30 as string | number | boolean },
   "finance.requireSecondConfirmer": { schema: z.boolean(), fallback: false as string | number | boolean },
+  "quotations.defaultValidDays": { schema: z.number().int().min(1).max(365), fallback: 14 as string | number | boolean },
+  "quotations.requireApproval": { schema: z.boolean(), fallback: false as string | number | boolean },
 } as const;
 export type PreferenceKey = keyof typeof PREFS;
 export type Preferences = {
@@ -90,6 +92,9 @@ export type Preferences = {
   "invoices.defaultDueDays": number;
   /** When true, whoever records a receipt or outgoing payment cannot also confirm it. */
   "finance.requireSecondConfirmer": boolean;
+  "quotations.defaultValidDays": number;
+  /** When true, quotations move to Pending Approval before sending. */
+  "quotations.requireApproval": boolean;
 };
 
 const PREFIX = "pref:";
@@ -134,6 +139,18 @@ export async function getCreationDefaults(companyId: string): Promise<{ taskPrio
   };
 }
 
+/** Quotation defaults read when creating or sending quotations (no settings permission required). */
+export async function getQuotationDefaults(companyId: string): Promise<{ defaultValidDays: number; requireApproval: boolean }> {
+  const rows = await db.select().from(companySettings).where(eq(companySettings.companyId, companyId));
+  const stored = new Map(rows.map((r) => [r.settingKey, r.settingValueJson]));
+  const validDays = PREFS["quotations.defaultValidDays"].schema.safeParse(stored.get(PREFIX + "quotations.defaultValidDays"));
+  const reqApproval = PREFS["quotations.requireApproval"].schema.safeParse(stored.get(PREFIX + "quotations.requireApproval"));
+  return {
+    defaultValidDays: validDays.success ? validDays.data : Number(PREFS["quotations.defaultValidDays"].fallback),
+    requireApproval: reqApproval.success ? reqApproval.data : Boolean(PREFS["quotations.requireApproval"].fallback),
+  };
+}
+
 export async function updatePreferences(actor: Actor, input: Record<string, unknown>): Promise<Preferences> {
   requirePermission(actor, "settings.manage");
   const entries = Object.entries(input);
@@ -156,7 +173,7 @@ export async function updatePreferences(actor: Actor, input: Record<string, unkn
 }
 
 // ---- Numbering (display only; sequences are allocated atomically by lib/codes) ----
-const LABELS: Record<(typeof CODE_KINDS)[number], string> = { TSK: "Tasks", PRJ: "Projects", CLI: "Clients", EMP: "Employees", INV: "Invoices", EXP: "Expenses" };
+const LABELS: Record<(typeof CODE_KINDS)[number], string> = { TSK: "Tasks", PRJ: "Projects", CLI: "Clients", EMP: "Employees", INV: "Invoices", EXP: "Expenses", QUO: "Quotations" };
 
 export type NumberingRow = { kind: (typeof CODE_KINDS)[number]; label: string; next: string; prefix: string; padding: number };
 
@@ -164,12 +181,12 @@ export async function getNumbering(actor: Actor): Promise<NumberingRow[]> {
   requirePermission(actor, "settings.read");
   const rows = await db.select().from(codeSequences).where(and(eq(codeSequences.companyId, actor.companyId)));
   const next = new Map(rows.map((r) => [r.kind, r.nextValue]));
-  const year = new Date().getUTCFullYear(); // invoices carry the issue year, e.g. INV-2026-000001
+  const year = new Date().getUTCFullYear(); // invoices & quotations carry the issue year, e.g. INV-2026-000001
   return Promise.all(
     CODE_KINDS.map(async (kind) => {
       const cfg = await loadNumberingConfig(db, actor.companyId, kind);
       const n = String(next.get(kind) ?? 1).padStart(cfg.padding, "0");
-      return { kind, label: LABELS[kind], next: kind === "INV" ? `${cfg.prefix}-${year}-${n}` : `${cfg.prefix}-${n}`, prefix: cfg.prefix, padding: cfg.padding };
+      return { kind, label: LABELS[kind], next: kind === "INV" || kind === "QUO" ? `${cfg.prefix}-${year}-${n}` : `${cfg.prefix}-${n}`, prefix: cfg.prefix, padding: cfg.padding };
     }),
   );
 }

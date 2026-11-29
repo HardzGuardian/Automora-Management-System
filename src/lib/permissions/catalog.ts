@@ -68,12 +68,26 @@ export const PERMISSION_GROUPS = {
     "finance.reports.export",
     "finance.notifications.receive",
   ],
+  quotation: [
+    "quotation.view",
+    "quotation.create",
+    "quotation.edit_draft",
+    "quotation.approve",
+    "quotation.send",
+    "quotation.cancel",
+    "quotation.view_cost_or_margin",
+    "quotation.manage_services",
+    "quotation.manage_templates",
+    "quotation.convert_project",
+    "quotation.view_communications",
+  ],
 } as const;
 
 export type PermissionKey =
   | (typeof PERMISSION_GROUPS.system)[number]
   | (typeof PERMISSION_GROUPS.work)[number]
-  | (typeof PERMISSION_GROUPS.finance)[number];
+  | (typeof PERMISSION_GROUPS.finance)[number]
+  | (typeof PERMISSION_GROUPS.quotation)[number];
 
 export const PERMISSIONS: Readonly<Record<string, PermissionKey>> = Object.fromEntries(
   Object.values(PERMISSION_GROUPS)

@@ -43,6 +43,22 @@ export function PreferencesForm({ prefs, canEdit }: { prefs: Preferences; canEdi
           <span className="block text-muted">Whoever records a receipt or an outgoing payment cannot confirm it themselves.</span>
         </span>
       </label>
+      <Field id="quoValidDays" label="Default quotation validity (days)" hint="Days between quotation issue date and expiry.">
+        <input id="quoValidDays" name="quotations.defaultValidDays" type="number" min={1} max={365} step={1} defaultValue={prefs["quotations.defaultValidDays"]} disabled={!canEdit} aria-describedby="quoValidDays-hint" className={inputClass} />
+      </Field>
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          name="quotations.requireApproval"
+          defaultChecked={prefs["quotations.requireApproval"]}
+          disabled={!canEdit}
+          className="mt-0.5 size-4 accent-primary"
+        />
+        <span>
+          <span className="block font-medium">Require approval before sending quotations</span>
+          <span className="block text-muted">Draft quotations must be approved by an authorized reviewer before email or WhatsApp delivery.</span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-3">
         {canEdit ? <UnsavedChangesGuard /> : null}
         {canEdit ? (

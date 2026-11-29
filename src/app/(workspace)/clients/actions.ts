@@ -38,6 +38,7 @@ export async function updateClientAction(_prev: ClientFormState, fd: FormData): 
   const r = await toActionResult(() => updateClient(actor, id, clientFields(fd)));
   if (!r.ok) return { error: r.error.message, fieldErrors: r.error.fieldErrors };
   revalidatePath(`/clients/${id}`);
+  revalidatePath("/clients");
   return { saved: true };
 }
 

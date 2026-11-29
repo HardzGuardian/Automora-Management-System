@@ -33,11 +33,14 @@ export async function saveCompanyAction(_prev: SettingsState, fd: FormData): Pro
 export async function savePreferencesAction(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
   const actor = await requireActor();
   const days = Number(str(fd.get("invoices.defaultDueDays")));
+  const quoDays = Number(str(fd.get("quotations.defaultValidDays")) || "14");
   const r = await toActionResult(() =>
     updatePreferences(actor, {
       "tasks.defaultPriority": str(fd.get("tasks.defaultPriority")),
       "invoices.defaultDueDays": days,
       "finance.requireSecondConfirmer": fd.get("finance.requireSecondConfirmer") === "on",
+      "quotations.defaultValidDays": quoDays,
+      "quotations.requireApproval": fd.get("quotations.requireApproval") === "on",
     }),
   );
   if (!r.ok) return { error: r.error.message };

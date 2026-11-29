@@ -3,6 +3,7 @@ export {
   getCreationDefaults,
   getNumbering,
   getPreferences,
+  getQuotationDefaults,
   requiresSecondConfirmer,
   updateCompanyProfile,
   updateNumbering,

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef } from "react";
 import { MoreOptions } from "@/components/forms/more-options";
 import { Alert } from "@/components/ui/alert";
 import { Field, fieldAria } from "@/components/ui/field";
@@ -24,6 +25,17 @@ type FieldDef = (typeof MAIN)[number] | (typeof MORE)[number];
 
 export function ClientForm({ client }: { client?: ClientDTO }) {
   const [state, action, pending] = useActionState(client ? updateClientAction : createClientAction, initial);
+  const ref = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+
+  // Inside the edit modal, saving closes it; on the standalone edit page it returns to the client.
+  useEffect(() => {
+    if (!client || !state.saved) return;
+    const dialog = ref.current?.closest("dialog");
+    if (dialog) dialog.close();
+    else router.push(`/clients/${client.id}`);
+  }, [client, state.saved, router]);
+
   const prefix = client ? "edit-" : "";
   const renderField = (f: FieldDef) => {
     const id = `${prefix}${f.name}`;
@@ -44,7 +56,7 @@ export function ClientForm({ client }: { client?: ClientDTO }) {
     );
   };
   return (
-    <form action={action} className={formClass}>
+    <form ref={ref} action={action} className={formClass}>
       {client ? <input type="hidden" name="id" value={client.id} /> : null}
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
       {state.saved ? <Alert tone="success">Saved.</Alert> : null}
@@ -58,7 +70,11 @@ export function ClientForm({ client }: { client?: ClientDTO }) {
         </Field>
       ) : null}
       <MoreOptions defaultOpen={MORE.some((f) => Boolean(client?.[f.name]))}>{MORE.map(renderField)}</MoreOptions>
-      <FormActions label={client ? "Save changes" : "Create client"} pending={pending} cancelHref={client ? undefined : "/clients"} />
+      <FormActions
+        label={client ? "Save changes" : "Create client"}
+        pending={pending}
+        cancelHref={client ? `/clients/${client.id}` : "/clients"}
+      />
     </form>
   );
 }

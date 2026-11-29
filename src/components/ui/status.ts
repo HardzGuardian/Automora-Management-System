@@ -30,6 +30,14 @@ const MAP: Record<string, { tone: Tone; icon: IconName }> = {
   confirmed: { tone: "success", icon: "completed" },
   reversed: { tone: "danger", icon: "reversed" },
   unpaid: { tone: "warning", icon: "pending" },
+  // quotations
+  pending_approval: { tone: "warning", icon: "pending" },
+  sent: { tone: "info", icon: "issued" },
+  viewed: { tone: "info", icon: "review" },
+  accepted: { tone: "success", icon: "completed" },
+  rejected: { tone: "danger", icon: "cancelled" },
+  expired: { tone: "neutral", icon: "overdue" },
+  converted: { tone: "success", icon: "completed" },
 };
 
 /** "In Progress" and "partially_paid" both read as sentence case: "In progress", "Partially paid". */

@@ -33,6 +33,7 @@ import {
   type ProjectStatus,
 } from "@/modules/projects";
 import { listTasks, rowControls } from "@/modules/tasks";
+import { findQuotationForProject } from "@/modules/quotations";
 import { listAssignableTeams } from "@/modules/teams";
 import { loadLinkedFinance } from "../../_components/linked-data";
 import { LinkedRecords } from "../../_components/linked-records";
@@ -120,6 +121,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
     listClientItems(actor, id),
   ]);
   const client = project.clientId && can(actor, "clients.read") ? await getClient(actor, project.clientId).catch(() => null) : null;
+  const sourceQuotation = await findQuotationForProject(actor, id);
 
   const canAssign = can(actor, "tasks.assign") && can(actor, "tasks.create");
   // Employees on this project may add tasks too (to themselves or a teammate) when they hold tasks.create.in_project.
@@ -309,6 +311,18 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
           { label: "Due date", value: project.dueDate },
           { label: "Budget", value: project.budgetAmount ? `${project.currency} ${project.budgetAmount}` : null },
           { label: "Teams", value: projectTeams.length > 0 ? projectTeams.map((t) => t.teamName).join(", ") : null },
+          ...(sourceQuotation
+            ? [
+                {
+                  label: "Quotation",
+                  value: (
+                    <Link href={`/quotations/${sourceQuotation.quotationId}`} className={linkClass}>
+                      {sourceQuotation.quotationNumber} · {sourceQuotation.title}
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       <div role="group" aria-label="Project sections and actions">

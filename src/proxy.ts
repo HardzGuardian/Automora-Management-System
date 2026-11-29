@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Optimistic redirect only: checks that a session cookie EXISTS. This is NOT a security
 // boundary — every page/action/service re-validates via getActor().
-const PUBLIC_PREFIXES = ["/login", "/forgot-password", "/reset-password", "/accept-invite"];
+const PUBLIC_PREFIXES = ["/login", "/forgot-password", "/reset-password", "/accept-invite", "/q"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

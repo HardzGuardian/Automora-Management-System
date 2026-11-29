@@ -57,6 +57,7 @@ const AREA: Record<string, { icon: IconName; chip: string }> = {
   Teams: { icon: "team", chip: "bg-[var(--tone-rose-soft)] text-[var(--tone-rose)]" },
   Team: { icon: "team", chip: "bg-[var(--tone-rose-soft)] text-[var(--tone-rose)]" },
   Finance: { icon: "finance", chip: "bg-[var(--tone-amber-soft)] text-[var(--tone-amber)]" },
+  Quotations: { icon: "quotations", chip: "bg-[var(--tone-green-soft)] text-[var(--tone-green)]" },
   Invoices: { icon: "finance", chip: "bg-[var(--tone-amber-soft)] text-[var(--tone-amber)]" },
   Expenses: { icon: "finance", chip: "bg-[var(--tone-amber-soft)] text-[var(--tone-amber)]" },
   Payments: { icon: "finance", chip: "bg-[var(--tone-amber-soft)] text-[var(--tone-amber)]" },

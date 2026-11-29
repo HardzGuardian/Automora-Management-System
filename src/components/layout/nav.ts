@@ -79,6 +79,19 @@ export const NAV: readonly NavItem[] = [
     ],
   },
   {
+    href: "/quotations",
+    label: "Quotations",
+    icon: "quotations",
+    tone: "green",
+    group: "Money",
+    anyOf: ["quotation.view", "quotation.create", "quotation.manage_services", "quotation.manage_templates"],
+    children: [
+      { href: "/quotations", label: "All quotations", icon: "quotations", anyOf: ["quotation.view", "quotation.create"] },
+      { href: "/quotations/services", label: "Service catalogue", icon: "projects", anyOf: ["quotation.view", "quotation.manage_services"] },
+      { href: "/quotations/templates", label: "Templates", icon: "documents", anyOf: ["quotation.view", "quotation.manage_templates"] },
+    ],
+  },
+  {
     href: "/finance",
     label: "Finance",
     icon: "finance",

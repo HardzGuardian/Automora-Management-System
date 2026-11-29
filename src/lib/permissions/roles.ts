@@ -10,6 +10,13 @@ export const SYSTEM_ROLES: Readonly<Record<"Super Admin" | "Manager" | "Employee
       "reports.limited.read",
       "dashboard.operational.read",
       "dashboard.personal.read",
+      "quotation.view",
+      "quotation.create",
+      "quotation.edit_draft",
+      "quotation.send",
+      "quotation.cancel",
+      "quotation.convert_project",
+      "quotation.view_communications",
     ],
     Employee: [
       "tasks.create.in_project",

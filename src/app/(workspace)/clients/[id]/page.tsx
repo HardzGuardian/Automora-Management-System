@@ -14,8 +14,8 @@ import { DomainError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { getClient, listClientNotes } from "@/modules/clients";
 import { listProjects } from "@/modules/projects";
+import { listQuotations } from "@/modules/quotations";
 import { addNoteAction, archiveClientAction, deleteNoteAction, editNoteAction } from "../actions";
-import { ClientForm } from "../client-form";
 
 export const metadata = { title: "Client" };
 
@@ -32,9 +32,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     throw e;
   }
   // The client page lists projects only; each project's unpaid charges, invoices and tasks open in a pop-up.
-  const [notes, projects] = await Promise.all([
+  const canViewQuotations = can(actor, "quotation.view");
+  const [notes, projects, clientQuotations] = await Promise.all([
     listClientNotes(actor, id),
     listProjects(actor, { clientId: id, includeArchived: true, pageSize: 100 }),
+    canViewQuotations ? listQuotations(actor, { clientId: id, pageSize: 25 }) : Promise.resolve({ rows: [], total: 0 }),
   ]);
   const canUpdate = can(actor, "clients.update");
   const tz = actor.timezone;
@@ -68,6 +70,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   return (
     <FormView
       crumbs={[{ label: "Clients", href: "/clients" }, { label: client.name }]}
+      toolbar={
+        canUpdate ? (
+          <Link href={`/clients/${id}/edit`} className={buttonClass("secondary", "min-h-9")}>
+            Edit client
+          </Link>
+        ) : null
+      }
       actions={
         can(actor, "clients.archive") ? (
           client.archived ? (
@@ -168,9 +177,37 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         )}
       </SectionCard>
 
-      {canUpdate ? (
-        <SectionCard title="Edit client" className="mt-6">
-          <ClientForm client={client} />
+      {canViewQuotations ? (
+        <SectionCard
+          title="Quotations"
+          count={clientQuotations.total}
+          className="mt-6"
+          action={
+            can(actor, "quotation.create") ? (
+              <Link href="/quotations/new" className={buttonClass("secondary", "min-h-8 px-3 text-xs")}>
+                New quotation
+              </Link>
+            ) : null
+          }
+        >
+          {clientQuotations.rows.length === 0 ? (
+            <p className="text-sm text-muted">No quotations for this client yet.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {clientQuotations.rows.map((q) => (
+                <li key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/quotations/${q.id}`} className={`${linkClass} font-mono font-semibold`}>
+                      {q.quotationNumber}
+                    </Link>{" "}
+                    <span className="font-medium text-foreground">{q.title}</span>
+                    <div className="text-xs text-muted">Valid until {q.validUntil}</div>
+                  </div>
+                  <StatusBadge status={q.status} />
+                </li>
+              ))}
+            </ul>
+          )}
         </SectionCard>
       ) : null}
     </FormView>

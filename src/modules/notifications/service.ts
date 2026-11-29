@@ -26,6 +26,7 @@ const ROUTES: Record<string, string> = {
   client: "/clients",
   employee: "/employees",
   invoice: "/invoices",
+  quotation: "/quotations",
   payment: "/payments",
   expense: "/expenses",
 };

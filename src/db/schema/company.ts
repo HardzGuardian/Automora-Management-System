@@ -28,7 +28,7 @@ export const companySettings = pgTable(
   (t) => [unique().on(t.companyId, t.settingKey)],
 );
 
-export const CODE_KINDS = ["TSK", "PRJ", "CLI", "EMP", "INV", "EXP"] as const;
+export const CODE_KINDS = ["TSK", "PRJ", "CLI", "EMP", "INV", "EXP", "QUO"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
 
 export const codeSequences = pgTable(
