@@ -72,6 +72,15 @@ const FINANCE_KEYS: Record<FinanceExportRequest["report"], string[]> = {
   "cash-movement": ["date", "currency", "confirmedReceipts", "confirmedExpensePayments", "netCashMovement"],
   summary: ["metric", "currency", "amount", "count", "confirmedReceipts", "confirmedExpensePayments", "netCashMovement"],
   "project-finance": ["projectCode", "projectName", "status", "currency", "budget", "invoiced", "confirmedReceipts", "confirmedExpensePayments", "netCashMovement"],
+  transactions: ["transactionCode", "date", "account", "direction", "category", "counterparty", "description", "method", "reference", "amount", "currency", "status"],
+  "client-summary": ["clientName", "invoiceCount", "totalInvoiced", "totalReceived", "totalRefunded", "unallocatedAdvances", "outstandingReceivables"],
+  "service-revenue": ["serviceName", "lineCount", "invoicedNet", "invoicedTax", "invoicedGross", "collectedReceipts"],
+  "partner-spending": ["partnerName", "claimCount", "totalSpent", "approvedAmount", "reimbursedAmount", "outstandingReimbursement"],
+  "account-movement": ["accountName", "accountType", "currency", "openingBalance", "inflows", "outflows", "netMovement", "closingBalance"],
+  "monthly-summary": ["month", "invoiced", "expensesIncurred", "cashInflows", "cashOutflows", "netCashFlow"],
+  "payee-history": ["payeeName", "expenseCount", "totalBilled", "totalPaid", "outstanding"],
+  "employee-payments": ["paymentCode", "employeeCode", "employeeName", "paymentType", "payPeriodStart", "payPeriodEnd", "grossAmount", "deductionAmount", "advanceRecoveryAmount", "netAmount", "paidAmount", "status"],
+  "receivables-aging": ["clientName", "invoiceCount", "notDue", "days1To30", "days31To60", "days61To90", "days90Plus", "totalOutstanding", "unallocatedAdvances", "netReceivable"],
 };
 const labelFor = (k: string) => k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 

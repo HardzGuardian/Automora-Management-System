@@ -83,6 +83,8 @@ const PREFS = {
   "tasks.defaultPriority": { schema: z.enum(["Low", "Medium", "High", "Critical"]), fallback: "Medium" as string | number | boolean },
   "invoices.defaultDueDays": { schema: z.number().int().min(0).max(365), fallback: 30 as string | number | boolean },
   "finance.requireSecondConfirmer": { schema: z.boolean(), fallback: false as string | number | boolean },
+  "finance.requireExpenseApproval": { schema: z.boolean(), fallback: false as string | number | boolean },
+  "finance.approvalThresholdAmount": { schema: z.string().trim().regex(/^\d+(\.\d{1,2})?$/), fallback: "0" as string | number | boolean },
   "quotations.defaultValidDays": { schema: z.number().int().min(1).max(365), fallback: 14 as string | number | boolean },
   "quotations.requireApproval": { schema: z.boolean(), fallback: false as string | number | boolean },
 } as const;
@@ -92,6 +94,10 @@ export type Preferences = {
   "invoices.defaultDueDays": number;
   /** When true, whoever records a receipt or outgoing payment cannot also confirm it. */
   "finance.requireSecondConfirmer": boolean;
+  /** When true, expenses require separate approval (above threshold) before settlement. */
+  "finance.requireExpenseApproval": boolean;
+  /** Minimum expense amount requiring approval when approval policy is enabled ("0" means all). */
+  "finance.approvalThresholdAmount": string;
   "quotations.defaultValidDays": number;
   /** When true, quotations move to Pending Approval before sending. */
   "quotations.requireApproval": boolean;
@@ -122,6 +128,20 @@ export async function requiresSecondConfirmer(companyId: string): Promise<boolea
     .from(companySettings)
     .where(and(eq(companySettings.companyId, companyId), eq(companySettings.settingKey, PREFIX + "finance.requireSecondConfirmer")));
   return row?.value === true;
+}
+
+/**
+ * Expense approval policy read by the expense service. Defaults to off.
+ */
+export async function getExpenseApprovalPolicy(companyId: string): Promise<{ requireApproval: boolean; thresholdAmount: string }> {
+  const rows = await db.select().from(companySettings).where(eq(companySettings.companyId, companyId));
+  const stored = new Map(rows.map((r) => [r.settingKey, r.settingValueJson]));
+  const req = PREFS["finance.requireExpenseApproval"].schema.safeParse(stored.get(PREFIX + "finance.requireExpenseApproval"));
+  const threshold = PREFS["finance.approvalThresholdAmount"].schema.safeParse(stored.get(PREFIX + "finance.approvalThresholdAmount"));
+  return {
+    requireApproval: req.success ? req.data : Boolean(PREFS["finance.requireExpenseApproval"].fallback),
+    thresholdAmount: threshold.success ? threshold.data : String(PREFS["finance.approvalThresholdAmount"].fallback),
+  };
 }
 
 /**
@@ -173,7 +193,19 @@ export async function updatePreferences(actor: Actor, input: Record<string, unkn
 }
 
 // ---- Numbering (display only; sequences are allocated atomically by lib/codes) ----
-const LABELS: Record<(typeof CODE_KINDS)[number], string> = { TSK: "Tasks", PRJ: "Projects", CLI: "Clients", EMP: "Employees", INV: "Invoices", EXP: "Expenses", QUO: "Quotations" };
+const LABELS: Record<(typeof CODE_KINDS)[number], string> = {
+  TSK: "Tasks",
+  PRJ: "Projects",
+  CLI: "Clients",
+  EMP: "Employees",
+  INV: "Invoices",
+  EXP: "Expenses",
+  QUO: "Quotations",
+  TXN: "Transactions",
+  XFR: "Transfers",
+  CLM: "Partner claims",
+  EPR: "Employee payments",
+};
 
 export type NumberingRow = { kind: (typeof CODE_KINDS)[number]; label: string; next: string; prefix: string; padding: number };
 

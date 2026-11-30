@@ -11,20 +11,77 @@ import { requireActor } from "@/lib/auth/require-actor";
 import { DomainError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import {
+  getAccountMovementReport,
   getCashMovementReport,
+  getClientFinanceSummaryReport,
+  getEmployeePaymentRegisterReport,
   getExpenseRegisterReport,
   getFinanceReportSummary,
+  getMonthlyFinanceSummaryReport,
+  getPartnerSpendingReport,
+  getPayeeHistoryReport,
   getProjectFinanceOverview,
+  getReceivablesAging,
   getReceivablesReport,
+  getServiceRevenueReport,
+  listAccountTransactions,
 } from "@/modules/finance";
+import { FinanceSubnav } from "../finance/_components/finance-subnav";
 import { resolveRange, RANGE_PRESETS, type RangePreset } from "@/modules/reports";
 import { TableShell, tdClass, tdNumClass, thClass, thNumClass } from "../invoices/_components/finance-ui";
 
 export const metadata = { title: "Finance reports" };
 
 type Money = { currency: string; amount: string };
-const NUMERIC_HEADS = new Set(["Total", "Received", "Outstanding", "Paid out", "Net", "Paid", "Budget", "Invoiced"]);
-const TAB_LABEL: Record<string, string> = { receivables: "Receivables", "cash-movement": "Cash movement", "expense-register": "Expense register", "project-finance": "Projects" };
+const NUMERIC_HEADS = new Set([
+  "Total",
+  "Received",
+  "Outstanding",
+  "Paid out",
+  "Net",
+  "Paid",
+  "Budget",
+  "Invoiced",
+  "Not due",
+  "1–30d",
+  "31–60d",
+  "61–90d",
+  "90+d",
+  "Advances",
+  "Net receivable",
+  "Refunded",
+  "Invoiced net",
+  "Tax",
+  "Invoiced gross",
+  "Collected",
+  "Spent",
+  "Approved",
+  "Reimbursed",
+  "Unpaid",
+  "Opening",
+  "Inflows",
+  "Outflows",
+  "Closing",
+  "Expenses",
+  "Billed",
+  "Amount",
+  "Gross",
+  "Ded / Adv",
+]);
+const BASE_TABS: Record<string, string> = {
+  receivables: "Receivables",
+  "receivables-aging": "Aging & advances",
+  "cash-movement": "Cash movement",
+  "expense-register": "Expense register",
+  "project-finance": "Projects",
+  "client-summary": "Client summary",
+  "service-revenue": "Service revenue",
+  "partner-spending": "Partner spending",
+  "account-movement": "Account movement",
+  "monthly-summary": "Month-wise summary",
+  "payee-history": "Payee history",
+  transactions: "Transaction register",
+};
 const PAGE_SIZE = 50;
 
 /** One line per currency: currencies are never added together. */
@@ -57,9 +114,13 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
   const actor = await requireActor();
   if (!can(actor, "finance.reports.read")) notFound();
   const sp = await searchParams;
+  const canEmployee = can(actor, "finance.employee_payments.read");
+  const TAB_LABEL: Record<string, string> = canEmployee
+    ? { ...BASE_TABS, "employee-payments": "Employee payments" }
+    : BASE_TABS;
   const preset: RangePreset = (RANGE_PRESETS as readonly string[]).includes(sp.preset ?? "") ? (sp.preset as RangePreset) : "month";
   const page = parsePage(sp.page);
-  const tab = ["receivables", "cash-movement", "expense-register", "project-finance"].includes(sp.tab ?? "") ? (sp.tab as string) : "receivables";
+  const tab = Object.prototype.hasOwnProperty.call(TAB_LABEL, sp.tab ?? "") ? (sp.tab as string) : "receivables";
 
   let range;
   let rangeError: string | undefined;
@@ -96,6 +157,69 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
         head: ["Project", "Status", "Currency", "Budget", "Invoiced", "Received", "Paid out", "Net"],
         total: r.total,
         rows: r.rows.map((x) => [`${x.projectCode} ${x.projectName}`, x.status, x.currency, x.budget, x.invoiced, x.confirmedReceipts, x.confirmedExpensePayments, x.netCashMovement]),
+      };
+    } else if (tab === "receivables-aging") {
+      const r = await getReceivablesAging(actor, range.to);
+      table = {
+        head: ["Client", "Not due", "1–30d", "31–60d", "61–90d", "90+d", "Total", "Advances", "Net receivable"],
+        total: r.clients.length,
+        rows: r.clients.map((x) => [x.clientName, x.notDue, x.days1To30, x.days31To60, x.days61To90, x.days90Plus, x.totalOutstanding, x.unallocatedAdvances, x.netReceivable]),
+      };
+    } else if (tab === "client-summary") {
+      const r = await getClientFinanceSummaryReport(actor, input);
+      table = {
+        head: ["Client", "Invoices", "Invoiced", "Received", "Refunded", "Advances", "Outstanding"],
+        total: r.length,
+        rows: r.map((x) => [x.clientName, x.invoiceCount, x.totalInvoiced, x.totalReceived, x.totalRefunded, x.unallocatedAdvances, x.outstandingReceivables]),
+      };
+    } else if (tab === "service-revenue") {
+      const r = await getServiceRevenueReport(actor, input);
+      table = {
+        head: ["Service", "Lines", "Invoiced net", "Tax", "Invoiced gross", "Collected"],
+        total: r.length,
+        rows: r.map((x) => [x.serviceName, x.lineCount, x.invoicedNet, x.invoicedTax, x.invoicedGross, x.collectedReceipts]),
+      };
+    } else if (tab === "partner-spending") {
+      const r = await getPartnerSpendingReport(actor, input);
+      table = {
+        head: ["Partner", "Claims", "Spent", "Approved", "Reimbursed", "Unpaid"],
+        total: r.length,
+        rows: r.map((x) => [x.partnerName, x.claimCount, x.totalSpent, x.approvedAmount, x.reimbursedAmount, x.outstandingReimbursement]),
+      };
+    } else if (tab === "account-movement") {
+      const r = await getAccountMovementReport(actor, input);
+      table = {
+        head: ["Account", "Type", "Opening", "Inflows", "Outflows", "Net", "Closing"],
+        total: r.length,
+        rows: r.map((x) => [x.accountName, x.accountType, x.openingBalance, x.inflows, x.outflows, x.netMovement, x.closingBalance]),
+      };
+    } else if (tab === "monthly-summary") {
+      const r = await getMonthlyFinanceSummaryReport(actor, input);
+      table = {
+        head: ["Month", "Invoiced", "Expenses", "Inflows", "Outflows", "Net"],
+        total: r.length,
+        rows: r.map((x) => [x.month, x.invoiced, x.expensesIncurred, x.cashInflows, x.cashOutflows, x.netCashFlow]),
+      };
+    } else if (tab === "payee-history") {
+      const r = await getPayeeHistoryReport(actor, input);
+      table = {
+        head: ["Payee", "Bills", "Billed", "Paid", "Outstanding"],
+        total: r.length,
+        rows: r.map((x) => [x.payeeName, x.expenseCount, x.totalBilled, x.totalPaid, x.outstanding]),
+      };
+    } else if (tab === "transactions") {
+      const r = await listAccountTransactions(actor, { dateFrom: input.fromDate, dateTo: input.toDate, page, pageSize: PAGE_SIZE });
+      table = {
+        head: ["Code", "Date", "Account", "Category", "Description", "Amount", "Status"],
+        total: r.total,
+        rows: r.rows.map((x) => [x.transactionCode, x.transactionDate, x.accountName, x.category.replace(/_/g, " "), x.description, `${x.direction === "inflow" ? "+" : "-"}${x.amount}`, x.status]),
+      };
+    } else if (tab === "employee-payments" && canEmployee) {
+      const r = await getEmployeePaymentRegisterReport(actor, input);
+      table = {
+        head: ["Code", "Employee", "Type", "Gross", "Ded / Adv", "Net", "Paid", "Status"],
+        total: r.length,
+        rows: r.map((x) => [x.paymentCode, `${x.employeeCode} ${x.employeeName}`, x.paymentType.replace(/_/g, " "), x.grossAmount, `${x.deductionAmount}/${x.advanceRecoveryAmount}`, x.netAmount, x.paidAmount, x.status.replace(/_/g, " ")]),
       };
     } else {
       const r = await getExpenseRegisterReport(actor, { ...input, page, pageSize: PAGE_SIZE });
@@ -137,6 +261,7 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
           ) : null
         }
       />
+      <FinanceSubnav actor={actor} current="reports" />
       {tab === "project-finance" ? <p className="m-0 text-xs text-muted">Projects are shown cash-based across their whole life (confirmed receipts less confirmed expense payments); the period above does not apply to this tab.</p> : null}
       <RangeFilter preset={range.preset} from={range.from} to={range.to} error={rangeError} />
 

@@ -14,6 +14,10 @@ export const DEFAULT_NUMBERING: Record<CodeKind, NumberingConfig> = {
   INV: { prefix: "INV", padding: 6 },
   EXP: { prefix: "EXP", padding: 6 },
   QUO: { prefix: "QUO", padding: 6 },
+  TXN: { prefix: "TXN", padding: 6 },
+  XFR: { prefix: "XFR", padding: 6 },
+  CLM: { prefix: "CLM", padding: 6 },
+  EPR: { prefix: "EPR", padding: 6 },
 };
 
 export const numberingSchema = z.object({

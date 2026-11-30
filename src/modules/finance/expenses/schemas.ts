@@ -40,14 +40,30 @@ const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, "Enter a valid date.");
 
+export const expenseAllocationInputSchema = z
+  .object({
+    projectId: uuid.nullable().optional(),
+    department: z.string().trim().max(120).nullable().optional(),
+    allocationPercent: z.string().regex(/^\d+(?:\.\d{1,4})?$/).nullable().optional(),
+    allocationAmount: amount,
+    notes: z.string().trim().max(500).nullable().optional(),
+  })
+  .refine((v) => Boolean(v.projectId) || Boolean(v.department), {
+    message: "Each allocation must target a project or department.",
+  });
+
 export const expenseFieldsSchema = z.object({
   categoryId: uuid,
   projectId: uuid.nullable().optional(),
+  payeeId: uuid.nullable().optional(),
   payee: z.string().trim().min(1).max(200),
   description: z.string().trim().min(1).max(2000),
   expenseDate: businessDate,
   dueDate: businessDate.nullable().optional(),
   total: amount,
+  fundingSource: z.enum(["company_account", "partner_personal", "employee_advance"]).default("company_account"),
+  partnerEmployeeId: uuid.nullable().optional(),
+  allocations: z.array(expenseAllocationInputSchema).max(50).optional(),
 });
 
 export const createExpenseSchema = expenseFieldsSchema.extend({ idempotencyKey: uuid });
@@ -57,12 +73,15 @@ export const expenseDtoSchema = z.object({
   expenseCode: z.string(),
   categoryId: uuid,
   projectId: uuid.nullable(),
+  payeeId: uuid.nullable().optional(),
   payee: z.string(),
   description: z.string(),
   expenseDate: businessDate,
   dueDate: businessDate.nullable(),
   total: amount,
   status: z.enum(["unpaid", "partially_paid", "paid"]),
+  fundingSource: z.enum(["company_account", "partner_personal", "employee_advance"]).optional(),
+  approvalStatus: z.enum(["not_required", "pending", "approved", "rejected"]).optional(),
 });
 export const expenseListSchema = z.object({
   page: z.number().int().positive().max(Number.MAX_SAFE_INTEGER / 100).default(1),
@@ -73,7 +92,7 @@ export const expenseListSchema = z.object({
 });
 
 export type ExpenseFields = z.infer<typeof expenseFieldsSchema>;
-export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
-export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
+export type CreateExpenseInput = z.input<typeof createExpenseSchema>;
+export type UpdateExpenseInput = z.input<typeof updateExpenseSchema>;
 export type ExpenseListInput = z.infer<typeof expenseListSchema>;
 export type ExpenseListQueryInput = z.input<typeof expenseListSchema>;

@@ -10,9 +10,19 @@ import { buttonClass, inputClass } from "@/components/ui/styles";
 import { createExpenseAction } from "../../actions";
 import { FormError } from "../../../invoices/_components/finance-ui";
 import { ProjectSelect, type ProjectChoice } from "../../../invoices/_components/project-select";
-import type { ExpenseCategoryDTO, FinanceActionResult } from "@/modules/finance";
+import type { ExpenseCategoryDTO, FinanceActionResult, PayeeDTO } from "@/modules/finance";
 
-export function NewExpenseForm({ categories, projects }: { categories: ExpenseCategoryDTO[]; projects: ProjectChoice[] }) {
+export function NewExpenseForm({
+  categories,
+  projects,
+  payees = [],
+  partners = [],
+}: {
+  categories: ExpenseCategoryDTO[];
+  projects: ProjectChoice[];
+  payees?: PayeeDTO[];
+  partners?: Array<{ id: string; fullName: string; isPartnerRole?: boolean }>;
+}) {
   const router = useRouter();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [state, action, pending] = useActionState<FinanceActionResult<{ id: string }> | null, FormData>(createExpenseAction, null);
@@ -49,6 +59,29 @@ export function NewExpenseForm({ categories, projects }: { categories: ExpenseCa
           <Field id="dueDate" label="Due date" hint="When the payee expects to be paid.">
             <input id="dueDate" name="dueDate" type="date" aria-describedby="dueDate-hint" className={inputClass} />
           </Field>
+          {payees.length > 0 ? (
+            <Field id="payeeId" label="Saved payee (optional)">
+              <select id="payeeId" name="payeeId" defaultValue="" className={inputClass}>
+                <option value="">Use free-text payee name</option>
+                {payees.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Field>
+          ) : null}
+          <Field id="fundingSource" label="Paid via">
+            <select id="fundingSource" name="fundingSource" defaultValue="company_account" className={inputClass}>
+              <option value="company_account">Company account / payable bill</option>
+              <option value="partner_personal">Paid personally by partner (creates claim)</option>
+              <option value="employee_advance">Employee advance</option>
+            </select>
+          </Field>
+          {partners.length > 0 ? (
+            <Field id="partnerEmployeeId" label="Partner (if paid personally)">
+              <select id="partnerEmployeeId" name="partnerEmployeeId" defaultValue="" className={inputClass}>
+                <option value="">Select partner</option>
+                {partners.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+              </select>
+            </Field>
+          ) : null}
         </MoreOptions>
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

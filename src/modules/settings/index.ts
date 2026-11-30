@@ -4,6 +4,7 @@ export {
   getNumbering,
   getPreferences,
   getQuotationDefaults,
+  getExpenseApprovalPolicy,
   requiresSecondConfirmer,
   updateCompanyProfile,
   updateNumbering,

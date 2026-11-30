@@ -37,6 +37,7 @@ import {
   projects,
   paymentAllocations,
   payments,
+  services,
 } from "@/db/schema";
 
 export type InvoiceDraftDTO = {
@@ -61,6 +62,9 @@ export type InvoiceDraftDTO = {
     subtotal: string;
     taxAmount: string;
     lineTotal: string;
+    projectId?: string | null;
+    serviceId?: string | null;
+    serviceNameSnapshot?: string | null;
   }>;
 };
 
@@ -99,6 +103,9 @@ function calculateItemRows(companyId: string, invoiceId: string, items: readonly
       companyId,
       invoiceId,
       description: items[position]?.description ?? "",
+      projectId: items[position]?.projectId ?? null,
+      serviceId: items[position]?.serviceId ?? null,
+      serviceNameSnapshot: items[position]?.serviceNameSnapshot ?? null,
       quantity: line.quantity,
       unitPrice: fromMinor(line.unitPriceMinor),
       discount: fromMinor(line.discountMinor),
@@ -173,6 +180,9 @@ async function loadInvoiceDraft(
       subtotal: row.subtotal,
       taxAmount: row.taxAmount,
       lineTotal: row.lineTotal,
+      projectId: row.projectId,
+      serviceId: row.serviceId,
+      serviceNameSnapshot: row.serviceNameSnapshot,
     })),
   };
 }
@@ -202,6 +212,39 @@ async function recomputeDraftTotals(
   }).where(and(eq(invoices.id, invoiceId), eq(invoices.companyId, companyId)));
 }
 
+async function resolveLineMetadata(
+  tx: Parameters<Parameters<typeof withTransaction>[0]>[0],
+  companyId: string,
+  items: readonly InvoiceLineInputDTO[],
+): Promise<InvoiceLineInputDTO[]> {
+  const serviceIds = [...new Set(items.map((i) => i.serviceId).filter((id): id is string => Boolean(id)))];
+  const projectIds = [...new Set(items.map((i) => i.projectId).filter((id): id is string => Boolean(id)))];
+  const serviceMap = new Map<string, string>();
+  if (serviceIds.length > 0) {
+    const svcRows = await tx
+      .select({ id: services.id, name: services.name })
+      .from(services)
+      .where(and(eq(services.companyId, companyId), inArray(services.id, serviceIds)));
+    for (const s of svcRows) serviceMap.set(s.id, s.name);
+    for (const id of serviceIds) {
+      if (!serviceMap.has(id)) throw new DomainError("NOT_FOUND", "Invoice line service was not found.");
+    }
+  }
+  if (projectIds.length > 0) {
+    const projRows = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.companyId, companyId), inArray(projects.id, projectIds)));
+    if (projRows.length !== projectIds.length) {
+      throw new DomainError("PROJECT_NOT_FOUND", "Invoice line project was not found.");
+    }
+  }
+  return items.map((item) => ({
+    ...item,
+    serviceNameSnapshot: item.serviceNameSnapshot ?? (item.serviceId ? serviceMap.get(item.serviceId) ?? null : null),
+  }));
+}
+
 async function addDraftItemRows(
   tx: Parameters<Parameters<typeof withTransaction>[0]>[0],
   companyId: string,
@@ -214,7 +257,8 @@ async function addDraftItemRows(
     .orderBy(asc(invoiceItems.position));
   if (current.length + items.length > 100) throw new DomainError("VALIDATION", "An invoice can have at most 100 lines.");
   const nextPosition = current.reduce((max, row) => Math.max(max, row.position), -1) + 1;
-  const { rows } = calculateItemRows(companyId, invoiceId, items);
+  const resolved = await resolveLineMetadata(tx, companyId, items);
+  const { rows } = calculateItemRows(companyId, invoiceId, resolved);
   if (rows.length > 0) await tx.insert(invoiceItems).values(rows.map((row) => ({
     ...row,
     position: row.position + nextPosition,
@@ -350,11 +394,15 @@ export async function updateInvoiceLine(
       eq(invoiceItems.companyId, actor.companyId),
     )).limit(1);
     if (!item) throw new DomainError("INVOICE_ITEM_NOT_FOUND", "Invoice line was not found.");
-    const { rows } = calculateItemRows(actor.companyId, invoiceId, [parsed]);
+    const resolved = await resolveLineMetadata(tx, actor.companyId, [parsed]);
+    const { rows } = calculateItemRows(actor.companyId, invoiceId, resolved);
     const row = rows[0];
     if (!row) throw new DomainError("VALIDATION", "Invoice line is invalid.");
     await tx.update(invoiceItems).set({
       description: row.description,
+      projectId: row.projectId,
+      serviceId: row.serviceId,
+      serviceNameSnapshot: row.serviceNameSnapshot,
       quantity: row.quantity,
       unitPrice: row.unitPrice,
       discount: row.discount,

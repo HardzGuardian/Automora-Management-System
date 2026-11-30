@@ -22,12 +22,18 @@ import {
 import { calcExpenseOutstanding } from "../expenses/balance";
 import { assertNotSelfConfirmed } from "../second-person";
 import { calcAvailablePaymentAmount } from "../payments/reservations";
+import {
+  postAccountMovement,
+  resolveAccountForMovement,
+  reverseAccountMovement,
+} from "../transactions/service";
 
 type ExpensePaymentTransaction = Parameters<Parameters<typeof withTransaction>[0]>[0];
 
 export type ExpensePaymentDTO = {
   id: string;
   expenseId: string;
+  accountId?: string | null;
   amount: string;
   paymentDate: string;
   method: RecordExpensePaymentInput["method"];
@@ -52,7 +58,19 @@ const confirmedExpenseTotal = sql<string>`COALESCE(SUM(CASE WHEN ${expensePaymen
 const pendingExpenseTotal = sql<string>`COALESCE(SUM(CASE WHEN ${expensePayments.status} = 'pending' THEN ${expensePayments.amount}::numeric ELSE 0 END), 0)::numeric`;
 
 async function lockExpense(tx: ExpensePaymentTransaction, companyId: string, expenseId: string) {
-  const [expense] = await tx.select({ id: expenses.id, total: expenses.total }).from(expenses)
+  const [expense] = await tx.select({
+    id: expenses.id,
+    expenseCode: expenses.expenseCode,
+    total: expenses.total,
+    currency: expenses.currency,
+    payee: expenses.payee,
+    payeeId: expenses.payeeId,
+    projectId: expenses.projectId,
+    categoryId: expenses.categoryId,
+    description: expenses.description,
+    fundingSource: expenses.fundingSource,
+    approvalStatus: expenses.approvalStatus,
+  }).from(expenses)
     .where(and(
       eq(expenses.id, expenseId),
       eq(expenses.companyId, companyId),
@@ -90,6 +108,12 @@ export async function recordExpensePayment(actor: Actor, input: RecordExpensePay
     if (claim.replay) return toExpensePaymentDTO(claim.response);
 
     const expense = await lockExpense(tx, actor.companyId, parsed.expenseId);
+    if (expense.fundingSource === "partner_personal") {
+      throw new DomainError("CONFLICT", "Partner-paid expenses must be settled via Partner Reimbursements, not direct vendor payments.");
+    }
+    if (expense.approvalStatus === "pending" || expense.approvalStatus === "rejected") {
+      throw new DomainError("CONFLICT", "Expense must be approved before payment can be recorded.");
+    }
     const reservations = await getExpensePaymentReservations(tx, actor.companyId, expense.id);
     const available = calcAvailablePaymentAmount(
       toMinor(expense.total),
@@ -97,16 +121,21 @@ export async function recordExpensePayment(actor: Actor, input: RecordExpensePay
       toMinor(reservations.pending),
     );
     if (toMinor(amount) > available) throw new DomainError("CONFLICT", "Payment exceeds the expense balance available after pending payments.");
+    const account = await resolveAccountForMovement(tx, actor.companyId, parsed.accountId, actor.userId);
     const now = parsed.status === "confirmed" ? new Date() : null;
     const [payment] = await tx.insert(expensePayments).values({
       companyId: actor.companyId,
       expenseId: parsed.expenseId,
+      accountId: account.id,
+      payeeId: expense.payeeId,
       amount,
       paymentDate: parsed.paymentDate,
       method: parsed.method,
       reference: parsed.reference ?? null,
       notes: parsed.notes ?? null,
       status: parsed.status,
+      initiatedBy: actor.userId,
+      approvedBy: now ? actor.userId : null,
       confirmedAt: now,
       confirmedBy: now ? actor.userId : null,
       idempotencyKey: parsed.idempotencyKey,
@@ -114,9 +143,33 @@ export async function recordExpensePayment(actor: Actor, input: RecordExpensePay
       updatedBy: actor.userId,
     }).returning({ id: expensePayments.id });
     if (!payment) throw new DomainError("CONFLICT", "Expense payment could not be recorded.");
+
+    if (parsed.status === "confirmed") {
+      await postAccountMovement(tx, {
+        companyId: actor.companyId,
+        accountId: account.id,
+        direction: "outflow",
+        category: "expense_payment",
+        amount,
+        currency: expense.currency,
+        transactionDate: parsed.paymentDate,
+        method: parsed.method,
+        reference: parsed.reference ?? null,
+        counterpartyName: expense.payee,
+        description: `${expense.expenseCode} — ${expense.description}`,
+        sourceType: "expense_payment",
+        sourceId: payment.id,
+        projectId: expense.projectId,
+        payeeId: expense.payeeId,
+        categoryId: expense.categoryId,
+        actorUserId: actor.userId,
+      });
+    }
+
     const dto = toExpensePaymentDTO({
       id: payment.id,
       expenseId: parsed.expenseId,
+      accountId: account.id,
       amount,
       paymentDate: parsed.paymentDate,
       method: parsed.method,
@@ -159,23 +212,47 @@ export async function confirmExpensePayment(actor: Actor, paymentId: string): Pr
     const outstanding = calcExpenseOutstanding(toMinor(expense.total), toMinor(confirmed));
     if (toMinor(payment.amount) > outstanding) throw new DomainError("CONFLICT", "Payment would overpay this expense.");
 
+    const account = await resolveAccountForMovement(tx, actor.companyId, payment.accountId, actor.userId);
     const now = new Date();
     await tx.update(expensePayments).set({
+      accountId: account.id,
       status: "confirmed",
+      approvedBy: actor.userId,
       confirmedAt: now,
       confirmedBy: actor.userId,
       updatedAt: now,
       updatedBy: actor.userId,
     }).where(and(eq(expensePayments.id, payment.id), eq(expensePayments.companyId, actor.companyId)));
+
+    await postAccountMovement(tx, {
+      companyId: actor.companyId,
+      accountId: account.id,
+      direction: "outflow",
+      category: "expense_payment",
+      amount: payment.amount,
+      currency: expense.currency,
+      transactionDate: payment.paymentDate,
+      method: payment.method,
+      reference: payment.reference,
+      counterpartyName: expense.payee,
+      description: `${expense.expenseCode} — ${expense.description}`,
+      sourceType: "expense_payment",
+      sourceId: payment.id,
+      projectId: expense.projectId,
+      payeeId: expense.payeeId,
+      categoryId: expense.categoryId,
+      actorUserId: actor.userId,
+    });
+
     await audit.record(tx, {
       actor,
       entity: "expense_payment",
       entityId: payment.id,
       action: "expense_payment.confirmed",
       before: { status: "pending" },
-      after: { status: "confirmed", expenseId: expense.id, amount: payment.amount },
+      after: { status: "confirmed", expenseId: expense.id, accountId: account.id, amount: payment.amount },
     });
-    return toExpensePaymentDTO({ ...payment, status: "confirmed" });
+    return toExpensePaymentDTO({ ...payment, accountId: account.id, status: "confirmed" });
   });
 }
 
@@ -206,6 +283,16 @@ export async function reverseExpensePayment(actor: Actor, input: ReverseExpenseP
       updatedAt: now,
       updatedBy: actor.userId,
     }).where(and(eq(expensePayments.id, payment.id), eq(expensePayments.companyId, actor.companyId)));
+
+    await reverseAccountMovement(tx, {
+      companyId: actor.companyId,
+      sourceType: "expense_payment",
+      sourceId: payment.id,
+      direction: "outflow",
+      reversedByUserId: actor.userId,
+      reason: parsed.reason,
+    });
+
     await audit.record(tx, {
       actor,
       entity: "expense_payment",

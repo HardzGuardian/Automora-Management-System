@@ -11,9 +11,18 @@ import { requireActor } from "@/lib/auth/require-actor";
 import { cn } from "@/lib/cn";
 import { todayInTz } from "@/lib/dates";
 import { can } from "@/lib/permissions";
-import { getFinanceSnapshot, listExpenses, listInvoiceClients, listInvoices, listReceipts, type FinanceSnapshot } from "@/modules/finance";
+import {
+  getFinanceCommandCentreSummary,
+  getFinanceSnapshot,
+  listExpenses,
+  listInvoiceClients,
+  listInvoices,
+  listReceipts,
+  type FinanceSnapshot,
+} from "@/modules/finance";
 import { projectsOverview } from "@/modules/projects";
 import { availableReports } from "@/modules/reports";
+import { FinanceSubnav } from "./_components/finance-subnav";
 import { ReportsPanel } from "./reports-panel";
 import { money } from "../invoices/_components/finance-ui";
 
@@ -89,6 +98,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   if (can(actor, "finance.reports.read")) {
     snapshot = await getFinanceSnapshot(actor, { fromDate: month.fromDate, toDate: month.toDate }).catch(() => null);
   }
+  const commandCentre = await getFinanceCommandCentreSummary(actor).catch(() => null);
   // Sum EVERY overdue invoice (not just the first page), one currency at a time.
   const overdue = allowed.invoices ? await listInvoices(actor, { status: "overdue", pageSize: 100 }) : null;
   const overdueByCurrency = new Map<string, number>();
@@ -159,14 +169,44 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const pages = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE));
 
   if (tabs.length === 0) {
+    if (commandCentre) {
+      return (
+        <div className="flex flex-col gap-5 min-w-0">
+          <ControlPanel crumbs={[{ label: "Finance" }]} description="Finance workspace modules." />
+          <FinanceSubnav actor={actor} current="overview" />
+        </div>
+      );
+    }
     return <p className="rounded-lg border border-border bg-surface p-5 text-muted">You do not have access to finance.</p>;
   }
 
+  const attentionLinks: Array<{ label: string; count: number; href: string }> = [];
+  if (commandCentre) {
+    if (commandCentre.attention.pendingReceiptsCount > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.pendingReceiptsCount} pending receipts`, count: commandCentre.attention.pendingReceiptsCount, href: "/finance?tab=payments&status=pending" });
+    }
+    if (commandCentre.attention.pendingExpensePaymentsCount > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.pendingExpensePaymentsCount} pending expense payouts`, count: commandCentre.attention.pendingExpensePaymentsCount, href: "/finance?tab=expenses" });
+    }
+    if (commandCentre.attention.pendingExpenseApprovalsCount > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.pendingExpenseApprovalsCount} expense approvals`, count: commandCentre.attention.pendingExpenseApprovalsCount, href: "/finance/outgoing" });
+    }
+    if (commandCentre.attention.pendingPartnerClaimsCount > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.pendingPartnerClaimsCount} partner claims to review`, count: commandCentre.attention.pendingPartnerClaimsCount, href: "/finance/partner-claims" });
+    }
+    if ((commandCentre.attention.pendingEmployeeApprovalsCount ?? 0) > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.pendingEmployeeApprovalsCount} employee payouts pending`, count: commandCentre.attention.pendingEmployeeApprovalsCount!, href: "/finance/employee-payments" });
+    }
+    if (commandCentre.attention.unreconciledTransactionsCount > 0) {
+      attentionLinks.push({ label: `${commandCentre.attention.unreconciledTransactionsCount} unreconciled bank entries`, count: commandCentre.attention.unreconciledTransactionsCount, href: "/finance/accounts" });
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 min-w-0">
       <ControlPanel
         crumbs={[{ label: "Finance" }, { label: TAB_LABEL[tab] }]}
-        description="Invoices, payments, expenses and the reports built from them."
+        description="Cash accounts, transactions, invoices, expenses, claims, payroll and reports."
         actions={
         <div className="flex flex-wrap gap-2">
           {primary ? (
@@ -184,6 +224,58 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
         }
       />
+
+      <FinanceSubnav actor={actor} current="overview" />
+
+      {commandCentre ? (
+        <section aria-label="Cash and payables overview" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border border-border bg-surface px-4 py-3">
+            <div className="text-xs text-muted">Total cash across accounts</div>
+            <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+              {money(commandCentre.currency, commandCentre.totalCashBalance)}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              {commandCentre.accounts.length} active {commandCentre.accounts.length === 1 ? "account" : "accounts"}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-surface px-4 py-3">
+            <div className="text-xs text-muted">{month.name} cash net</div>
+            <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+              {money(commandCentre.currency, commandCentre.cashFlow.netMonth)}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              In {money(commandCentre.currency, commandCentre.cashFlow.inflowMonth)} · Out {money(commandCentre.currency, commandCentre.cashFlow.outflowMonth)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-surface px-4 py-3">
+            <div className="text-xs text-muted">Client advances & payables</div>
+            <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+              {money(commandCentre.currency, commandCentre.payables.unpaidVendorTotal)}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              Unpaid bills · Advances held: {money(commandCentre.currency, commandCentre.receivables.unallocatedAdvances)}
+            </div>
+          </div>
+          <div className="rounded-lg border border-border bg-surface px-4 py-3">
+            <div className="text-xs text-muted">Claims & attention</div>
+            <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+              {money(commandCentre.currency, commandCentre.payables.approvedClaimsUnpaid)}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">Approved partner claims unpaid</div>
+          </div>
+        </section>
+      ) : null}
+
+      {attentionLinks.length > 0 ? (
+        <section aria-label="Items needing attention" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs">
+          <span className="font-semibold text-foreground">Attention needed:</span>
+          {attentionLinks.map((a) => (
+            <Link key={a.label} href={a.href} className="rounded-md bg-background px-2.5 py-1 font-medium text-primary-ink hover:underline">
+              {a.label}
+            </Link>
+          ))}
+        </section>
+      ) : null}
 
       <section aria-label="Finance summary" className="grid grid-cols-2 rounded-lg border border-border bg-surface lg:grid-cols-4">
         {stats.map((k, i) => (
@@ -259,7 +351,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="text-xs text-muted">
-                  <Th>Payment</Th><Th>Invoice</Th><Th>Received</Th><Th>Method</Th><Th right>Amount</Th><Th>Status</Th>
+                  <Th>Payment</Th><Th>Client</Th><Th>Applied to</Th><Th>Account</Th><Th>Received</Th><Th>Method</Th><Th right>Amount</Th><Th>Status</Th>
                 </tr>
               </thead>
               <tbody>
@@ -268,7 +360,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     <Td strong>
                       <Link href={`/payments/${r.id}`} className="hover:text-primary-ink">{r.reference ?? "Receipt"}</Link>
                     </Td>
-                    <Td>{r.invoiceNumber ?? "—"}</Td>
+                    <Td>{r.clientName}</Td>
+                    <Td>{r.invoiceNumber ?? (r.isAdvance ? "Client advance" : "Multi-invoice")}</Td>
+                    <Td>{r.accountName ?? "—"}</Td>
                     <Td>{r.paymentDate}</Td>
                     <Td>{METHOD[r.method] ?? r.method}</Td>
                     <Td right>{money(r.currency, r.amount)}</Td>

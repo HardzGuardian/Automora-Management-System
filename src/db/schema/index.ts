@@ -8,6 +8,7 @@ export * from "./files";
 export * from "./tasks";
 export * from "./audit";
 export * from "./finance";
+export * from "./finance-extended";
 export * from "./notifications";
 export * from "./teams";
 export * from "./monitoring";

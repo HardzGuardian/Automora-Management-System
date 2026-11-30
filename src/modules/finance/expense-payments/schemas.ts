@@ -11,6 +11,7 @@ const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
 
 export const recordExpensePaymentSchema = z.object({
   expenseId: z.string().uuid(),
+  accountId: z.string().uuid().optional(),
   amount,
   paymentDate: businessDate,
   method: z.enum(["bank_transfer", "upi", "cash", "card", "other"]),
@@ -33,6 +34,7 @@ export const reverseExpensePaymentSchema = z.object({
 export const expensePaymentDtoSchema = z.object({
   id: z.string().uuid(),
   expenseId: z.string().uuid(),
+  accountId: z.string().uuid().nullable().optional(),
   amount,
   paymentDate: businessDate,
   method: z.enum(["bank_transfer", "upi", "cash", "card", "other"]),

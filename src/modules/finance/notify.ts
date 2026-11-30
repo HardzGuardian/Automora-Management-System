@@ -30,7 +30,7 @@ async function financeRecipients(actor: Actor): Promise<string[]> {
  */
 export async function notifyPaymentEvent(
   actor: Actor,
-  event: { kind: "recorded" | "confirmed" | "voided"; paymentId: string; amount: string; invoiceId: string },
+  event: { kind: "recorded" | "confirmed" | "voided"; paymentId: string; amount: string; invoiceId: string | null },
 ): Promise<void> {
   try {
     const userIds = await financeRecipients(actor);

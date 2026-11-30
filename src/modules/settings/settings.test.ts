@@ -79,6 +79,8 @@ describe("preferences", () => {
       "tasks.defaultPriority": "Medium",
       "invoices.defaultDueDays": 30,
       "finance.requireSecondConfirmer": false,
+      "finance.requireExpenseApproval": false,
+      "finance.approvalThresholdAmount": "0",
       "quotations.defaultValidDays": 14,
       "quotations.requireApproval": false,
     });
@@ -87,6 +89,8 @@ describe("preferences", () => {
       "tasks.defaultPriority": "High",
       "invoices.defaultDueDays": 15,
       "finance.requireSecondConfirmer": false,
+      "finance.requireExpenseApproval": false,
+      "finance.approvalThresholdAmount": "0",
       "quotations.defaultValidDays": 14,
       "quotations.requireApproval": false,
     });
@@ -96,6 +100,8 @@ describe("preferences", () => {
       "tasks.defaultPriority": "High",
       "invoices.defaultDueDays": 45,
       "finance.requireSecondConfirmer": false,
+      "finance.requireExpenseApproval": false,
+      "finance.approvalThresholdAmount": "0",
       "quotations.defaultValidDays": 14,
       "quotations.requireApproval": false,
     });
@@ -127,7 +133,7 @@ describe("numbering (read-only)", () => {
     const rows = await getNumbering(w.manager);
     expect(rows.find((r) => r.kind === "TSK")).toMatchObject({ label: "Tasks", next: "TSK-000003" });
     expect(rows.find((r) => r.kind === "PRJ")!.next).toBe("PRJ-000001");
-    expect(rows.map((r) => r.kind)).toEqual(["TSK", "PRJ", "CLI", "EMP", "INV", "EXP", "QUO"]);
+    expect(rows.map((r) => r.kind)).toEqual(["TSK", "PRJ", "CLI", "EMP", "INV", "EXP", "QUO", "TXN", "XFR", "CLM", "EPR"]);
   });
 });
 

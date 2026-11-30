@@ -1,35 +1,57 @@
 import { z } from "zod";
+import { businessDateSchema, paymentMethodSchema, positiveAmountSchema } from "../validation";
 
-const amount = z.string().max(128).regex(/^\d+(?:\.\d{1,2})?$/).refine((value) => {
-  const whole = value.split(".")[0]?.replace(/^0+/, "") || "0";
-  return whole.length <= 12;
-}, "Amount must fit NUMERIC(14,2).").refine((value) => /[1-9]/.test(value), "Amount must be positive.");
-const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}, "Enter a valid date.");
-
-export const createReceiptSchema = z.object({
+export const receiptAllocationItemSchema = z.object({
   invoiceId: z.string().uuid(),
-  amount,
-  paymentDate: businessDate,
-  method: z.enum(["bank_transfer", "upi", "cash", "card", "other"]),
-  reference: z.string().trim().max(120).optional(),
-  notes: z.string().trim().max(1000).optional(),
-  status: z.enum(["pending", "confirmed"]).default("pending"),
-  idempotencyKey: z.string().uuid(),
-}).superRefine((value, context) => {
-  if (value.method !== "cash" && !value.reference) {
-    context.addIssue({ code: "custom", path: ["reference"], message: "Reference is required for this payment method." });
-  }
+  amount: positiveAmountSchema,
+});
+
+export const createReceiptSchema = z
+  .object({
+    invoiceId: z.string().uuid().optional(),
+    clientId: z.string().uuid().optional(),
+    accountId: z.string().uuid().optional(),
+    isAdvance: z.boolean().optional(),
+    allocations: z.array(receiptAllocationItemSchema).max(50).optional(),
+    amount: positiveAmountSchema,
+    paymentDate: businessDateSchema,
+    method: paymentMethodSchema,
+    reference: z.string().trim().max(120).optional(),
+    notes: z.string().trim().max(1000).optional(),
+    status: z.enum(["pending", "confirmed"]).default("pending"),
+    idempotencyKey: z.string().uuid(),
+  })
+  .superRefine((value, context) => {
+    if (value.method !== "cash" && !value.reference) {
+      context.addIssue({
+        code: "custom",
+        path: ["reference"],
+        message: "Reference is required for this payment method.",
+      });
+    }
+    if (!value.invoiceId && !value.clientId) {
+      context.addIssue({
+        code: "custom",
+        path: ["clientId"],
+        message: "Specify an invoice or client.",
+      });
+    }
+  });
+
+export const allocateAdvanceSchema = z.object({
+  paymentId: z.string().uuid(),
+  allocations: z.array(receiptAllocationItemSchema).min(1).max(50),
 });
 
 export const receiptDtoSchema = z.object({
   id: z.string().uuid(),
-  invoiceId: z.string().uuid(),
-  amount,
-  paymentDate: businessDate,
-  method: z.enum(["bank_transfer", "upi", "cash", "card", "other"]),
+  clientId: z.string().uuid().optional(),
+  invoiceId: z.string().uuid().nullable(),
+  accountId: z.string().uuid().nullable().optional(),
+  isAdvance: z.boolean().optional(),
+  amount: positiveAmountSchema,
+  paymentDate: businessDateSchema,
+  method: paymentMethodSchema,
   reference: z.string().nullable(),
   notes: z.string().nullable(),
   status: z.enum(["pending", "confirmed", "reversed"]),
@@ -46,10 +68,13 @@ export const receiptListSchema = z.object({
   invoiceId: z.string().uuid().optional(),
   clientId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
+  accountId: z.string().uuid().optional(),
+  isAdvance: z.boolean().optional(),
   status: z.enum(["pending", "confirmed", "reversed"]).optional(),
 });
 
 export type CreateReceiptInput = z.infer<typeof createReceiptSchema>;
+export type AllocateAdvanceInput = z.infer<typeof allocateAdvanceSchema>;
 export type ReceiptDTOInput = z.infer<typeof receiptDtoSchema>;
 export type ReverseReceiptInput = z.infer<typeof reverseReceiptSchema>;
 export type ReceiptListInput = z.infer<typeof receiptListSchema>;

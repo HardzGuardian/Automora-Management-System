@@ -9,6 +9,17 @@ import { getExpenseRegisterReport } from "./expense-register";
 import { getCashMovementReport } from "./cash-movement";
 import { getFinanceReportSummary } from "./summary";
 import { getProjectFinanceOverview } from "./projects-overview";
+import {
+  getAccountMovementReport,
+  getClientFinanceSummaryReport,
+  getEmployeePaymentRegisterReport,
+  getMonthlyFinanceSummaryReport,
+  getPartnerSpendingReport,
+  getPayeeHistoryReport,
+  getServiceRevenueReport,
+} from "./extended";
+import { getReceivablesAging } from "../invoices/receivables";
+import { listAccountTransactions } from "../transactions/service";
 import { iterateReportPages } from "./export-pagination";
 import { financeExportRequestSchema, financeReportRangeSchema, type FinanceExportRequest } from "./schemas";
 
@@ -143,6 +154,64 @@ export async function exportFinanceReport(
         ...summary.pointInTime.outstandingReceivablesByCurrency.map((row) => ({ metric: "outstanding_receivables_point_in_time", ...row })),
         ...summary.period.cashMovementByCurrency.map((row) => ({ metric: "cash_movement_by_payment_date", ...row })),
       ]);
+      break;
+    }
+    case "transactions": {
+      const txns = await listAccountTransactions(actor, { dateFrom: range.data.fromDate, dateTo: range.data.toDate, pageSize: 200 });
+      rows = streamRows(txns.rows.map((r) => ({
+        transactionCode: r.transactionCode,
+        date: r.transactionDate,
+        account: r.accountName,
+        direction: r.direction,
+        category: r.category,
+        counterparty: r.counterpartyName ?? r.clientName ?? r.payeeName ?? r.employeeName ?? "",
+        description: r.description,
+        method: r.method ?? "",
+        reference: r.reference ?? "",
+        amount: r.direction === "inflow" ? r.amount : `-${r.amount}`,
+        currency: r.currency,
+        status: r.status,
+      })));
+      break;
+    }
+    case "client-summary": {
+      const list = await getClientFinanceSummaryReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "service-revenue": {
+      const list = await getServiceRevenueReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "partner-spending": {
+      const list = await getPartnerSpendingReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "account-movement": {
+      const list = await getAccountMovementReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "monthly-summary": {
+      const list = await getMonthlyFinanceSummaryReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "payee-history": {
+      const list = await getPayeeHistoryReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r })));
+      break;
+    }
+    case "employee-payments": {
+      const list = await getEmployeePaymentRegisterReport(actor, range.data);
+      rows = streamRows(list.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })));
+      break;
+    }
+    case "receivables-aging": {
+      const aging = await getReceivablesAging(actor, range.data.toDate);
+      rows = streamRows(aging.clients.map((r) => ({ ...r })));
       break;
     }
   }

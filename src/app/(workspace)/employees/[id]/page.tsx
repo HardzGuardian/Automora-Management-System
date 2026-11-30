@@ -31,6 +31,7 @@ import {
 } from "@/modules/employees";
 import { listRoles } from "@/modules/auth";
 import { departmentNamesForEmployees } from "@/modules/teams";
+import { listEmployeePaymentRecords, listOpenSalaryAdvances, listPartnerClaims } from "@/modules/finance";
 import { deactivateAction, reactivateAction, suspendAction } from "../actions";
 import { ProfilePhotoCard } from "../_components/profile-photo-card";
 import { ActivityPanel, ProjectsPanel } from "./_components/work-panels";
@@ -93,6 +94,13 @@ export default async function EmployeeDetailPage({
     !employee.hasAccount && employee.employmentStatus === "Active" && can(actor, "users.invite") && can(actor, "roles.read");
   const inviteRoles = canInvite ? (await listRoles(actor)).map((r) => ({ id: r.id, name: r.name })) : [];
   const pendingInvites = !employee.hasAccount && can(actor, "users.invite") ? await listPendingInvitations(actor, { employeeId: id }).catch(() => []) : [];
+  const canSeeEmployeePay = can(actor, "finance.employee_payments.read");
+  const canSeePartnerClaims = can(actor, "finance.partner_claims.read");
+  const [empPayRecords, empAdvances, empClaims] = await Promise.all([
+    canSeeEmployeePay ? listEmployeePaymentRecords(actor, { employeeId: id }).catch(() => []) : Promise.resolve([]),
+    canSeeEmployeePay ? listOpenSalaryAdvances(actor, id).catch(() => []) : Promise.resolve([]),
+    canSeePartnerClaims ? listPartnerClaims(actor, id).catch(() => []) : Promise.resolve([]),
+  ]);
   const today = todayInTz(actor.timezone);
   const active = employee.employmentStatus === "Active";
   const canDeactivate = can(actor, "employees.deactivate");
@@ -305,6 +313,67 @@ export default async function EmployeeDetailPage({
                   </table>
                 </div>
               )}
+            </SectionCard>
+          ) : null}
+
+          {canSeeEmployeePay ? (
+            <SectionCard
+              title="Compensation & advances (Confidential)"
+              action={<Link href="/finance/employee-payments" className={linkClass}>Open payroll register →</Link>}
+            >
+              {empAdvances.length > 0 ? (
+                <p className="mb-3 mt-0 text-xs text-muted">
+                  Open salary advance balance: {empAdvances.map((a) => `${a.paymentCode} (${a.remainingBalance})`).join(", ")}
+                </p>
+              ) : null}
+              {empPayRecords.length === 0 ? (
+                <p className="m-0 text-sm text-muted">No compensation records for this employee yet.</p>
+              ) : (
+                <div className="overflow-x-auto rounded-md border border-border">
+                  <table className="w-full min-w-[30rem] border-0 text-left text-sm">
+                    <thead className="text-xs text-muted">
+                      <tr><th className="px-3 py-2">Code</th><th className="px-3 py-2">Type</th><th className="px-3 py-2 text-right">Net</th><th className="px-3 py-2 text-right">Paid</th><th className="px-3 py-2">Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {empPayRecords.map((r) => (
+                        <tr key={r.id} className="border-t border-border">
+                          <td className="px-3 py-2 font-mono text-xs">{r.paymentCode}</td>
+                          <td className="px-3 py-2 text-xs">{r.paymentType.replace(/_/g, " ")}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{r.currency} {r.netAmount}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{r.currency} {r.paidAmount}</td>
+                          <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </SectionCard>
+          ) : null}
+
+          {canSeePartnerClaims && empClaims.length > 0 ? (
+            <SectionCard
+              title="Partner expense claims"
+              action={<Link href="/finance/partner-claims" className={linkClass}>Open partner claims →</Link>}
+            >
+              <div className="overflow-x-auto rounded-md border border-border">
+                <table className="w-full min-w-[30rem] border-0 text-left text-sm">
+                  <thead className="text-xs text-muted">
+                    <tr><th className="px-3 py-2">Claim</th><th className="px-3 py-2">Date</th><th className="px-3 py-2 text-right">Amount</th><th className="px-3 py-2 text-right">Remaining</th><th className="px-3 py-2">Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {empClaims.map((c) => (
+                      <tr key={c.id} className="border-t border-border">
+                        <td className="px-3 py-2 font-mono text-xs">{c.claimCode}</td>
+                        <td className="px-3 py-2 text-xs">{c.expenseDate}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.currency} {c.amount}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.currency} {c.remainingAmount}</td>
+                        <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </SectionCard>
           ) : null}
       </div>

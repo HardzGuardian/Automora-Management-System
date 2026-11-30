@@ -22,11 +22,14 @@ export async function createExpenseAction(_previous: FinanceActionResult<{ id: s
     const expense = await createExpense(actor, {
       categoryId: text(formData, "categoryId"),
       projectId: text(formData, "projectId") || null,
+      payeeId: text(formData, "payeeId") || null,
       payee: text(formData, "payee"),
       description: text(formData, "description"),
       expenseDate: text(formData, "expenseDate"),
       dueDate: text(formData, "dueDate") || null,
       total: text(formData, "total"),
+      fundingSource: (text(formData, "fundingSource") || "company_account") as never,
+      partnerEmployeeId: text(formData, "partnerEmployeeId") || null,
       idempotencyKey: text(formData, "idempotencyKey"),
     });
     return { ok: true, data: { id: expense.id } };
@@ -59,6 +62,7 @@ export async function recordExpensePaymentAction(_previous: FinanceActionResult<
     const actor = await getActor();
     const payment = await recordExpensePayment(actor, {
       expenseId: text(formData, "expenseId"),
+      accountId: text(formData, "accountId") || undefined,
       amount: text(formData, "amount"),
       paymentDate: text(formData, "paymentDate"),
       method: text(formData, "method") as "bank_transfer" | "upi" | "cash" | "card" | "other",

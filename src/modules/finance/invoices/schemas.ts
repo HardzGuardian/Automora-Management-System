@@ -20,6 +20,9 @@ export const invoiceLineInputSchema = z.object({
   unitPrice: numericText(14, 2),
   discount: numericText(14, 2).default("0"),
   taxRate: numericText(7, 4).default("0"),
+  projectId: z.string().uuid().nullable().optional(),
+  serviceId: z.string().uuid().nullable().optional(),
+  serviceNameSnapshot: z.string().trim().max(200).nullable().optional(),
 });
 
 export const createInvoiceDraftSchema = z.object({
@@ -69,6 +72,9 @@ export const invoiceDraftDtoSchema = z.object({
     subtotal: numericText(14, 2),
     taxAmount: numericText(14, 2),
     lineTotal: numericText(14, 2),
+    projectId: z.string().uuid().nullable().optional(),
+    serviceId: z.string().uuid().nullable().optional(),
+    serviceNameSnapshot: z.string().nullable().optional(),
   })).max(100),
 });
 

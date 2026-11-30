@@ -14,7 +14,22 @@ export const financeReportRangeSchema = z.object({
 });
 
 export const financeExportRequestSchema = z.object({
-  report: z.enum(["receivables", "expense-register", "cash-movement", "summary", "project-finance"]),
+  report: z.enum([
+    "receivables",
+    "expense-register",
+    "cash-movement",
+    "summary",
+    "project-finance",
+    "transactions",
+    "client-summary",
+    "service-revenue",
+    "partner-spending",
+    "account-movement",
+    "monthly-summary",
+    "payee-history",
+    "employee-payments",
+    "receivables-aging",
+  ]),
   format: z.enum(["csv", "xlsx", "pdf"]),
   fromDate: z.string(),
   toDate: z.string(),

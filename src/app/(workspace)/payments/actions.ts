@@ -22,7 +22,9 @@ export async function recordReceiptAction(
   try {
     const actor = await getActor();
     const receipt = await recordReceipt(actor, {
-      invoiceId: text(formData, "invoiceId"),
+      invoiceId: text(formData, "invoiceId") || undefined,
+      clientId: text(formData, "clientId") || undefined,
+      accountId: text(formData, "accountId") || undefined,
       amount: text(formData, "amount"),
       paymentDate: text(formData, "paymentDate"),
       method: text(formData, "method") as "bank_transfer" | "upi" | "cash" | "card" | "other",
