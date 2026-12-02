@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireActor } from "@/lib/auth/require-actor";
 import { toActionResult } from "@/lib/errors";
 import { ALL_PERMISSION_KEYS, type PermissionKey } from "@/lib/permissions";
-import { createRole, setRolePermissions } from "@/modules/auth";
+import { createRole, deleteRole, setRolePermissions, updateRole } from "@/modules/auth";
 import { updateCompanyProfile, updateNumbering, updatePreferences } from "@/modules/settings";
 import { flashed } from "@/lib/flash";
 
@@ -69,5 +69,19 @@ export async function savePermissionsAction(fd: FormData): Promise<void> {
 export async function createRoleAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
   await flashed(() => createRole(actor, { name: str(fd.get("name")), description: str(fd.get("description")) || undefined }));
+  revalidatePath("/settings/roles");
+}
+
+export async function updateRoleAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const roleId = z.string().uuid().parse(fd.get("roleId"));
+  await flashed(() => updateRole(actor, roleId, { name: str(fd.get("name")), description: str(fd.get("description")) || undefined }));
+  revalidatePath("/settings/roles");
+}
+
+export async function deleteRoleAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const roleId = z.string().uuid().parse(fd.get("roleId"));
+  await flashed(() => deleteRole(actor, roleId));
   revalidatePath("/settings/roles");
 }

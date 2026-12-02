@@ -55,6 +55,32 @@ export async function toggleAccountActiveAction(
     const isActive = text(formData, "nextActive") === "true";
     await updateFinancialAccount(actor, id, { isActive });
     revalidatePath("/finance/accounts");
+    revalidatePath(`/finance/accounts/${id}`);
+    return { ok: true, data: { id } };
+  } catch (error) {
+    return financeActionFailure(error);
+  }
+}
+
+export async function updateAccountMetadataAction(
+  _prev: FinanceActionResult<{ id: string }> | null,
+  formData: FormData,
+): Promise<FinanceActionResult<{ id: string }>> {
+  try {
+    const actor = await getActor();
+    const id = text(formData, "accountId");
+    await updateFinancialAccount(actor, id, {
+      name: text(formData, "name") || undefined,
+      code: text(formData, "code") || undefined,
+      type: (text(formData, "type") || undefined) as never,
+      institutionName: text(formData, "institutionName") || undefined,
+      accountNumberLast4: text(formData, "accountNumberLast4") || undefined,
+      upiId: text(formData, "upiId") || undefined,
+      isDefault: formData.get("isDefault") === "on",
+    });
+    revalidatePath("/finance");
+    revalidatePath("/finance/accounts");
+    revalidatePath(`/finance/accounts/${id}`);
     return { ok: true, data: { id } };
   } catch (error) {
     return financeActionFailure(error);

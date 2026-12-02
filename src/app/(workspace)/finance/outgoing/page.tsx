@@ -17,7 +17,7 @@ import {
 import { FinanceActionForm } from "../_components/finance-action-form";
 import { FinanceSubnav } from "../_components/finance-subnav";
 import { money } from "../../invoices/_components/finance-ui";
-import { createPayeeAction, payBillQuickAction, recordPayeeRefundAction, reviewExpenseApprovalAction } from "./actions";
+import { createPayeeAction, payBillQuickAction, recordPayeeRefundAction, reviewExpenseApprovalAction, updatePayeeAction } from "./actions";
 
 export const metadata = { title: "Payees & Outgoing · Finance" };
 
@@ -166,17 +166,51 @@ export default async function OutgoingPage() {
                 <th className="p-3 text-right">Billed</th>
                 <th className="p-3 text-right">Paid</th>
                 <th className="p-3 text-right">Outstanding</th>
+                {can(actor, "finance.payees.manage") ? <th className="p-3">Manage</th> : null}
               </tr>
             </thead>
             <tbody>
               {payees.map((p) => (
-                <tr key={p.id} className="border-t border-border">
-                  <td className="p-3 font-medium">{p.name}{p.taxId ? <span className="block text-xs text-muted">{p.taxId}</span> : null}</td>
+                <tr key={p.id} className="border-t border-border align-top">
+                  <td className="p-3 font-medium">
+                    {p.name}
+                    {!p.isActive ? <span className="ml-1.5 text-xs text-muted">(Inactive)</span> : null}
+                    {p.taxId ? <span className="block text-xs text-muted">{p.taxId}</span> : null}
+                  </td>
                   <td className="p-3 text-xs text-muted">{p.type}</td>
                   <td className="p-3">{p.defaultCategoryName ?? "—"}</td>
                   <td className="p-3 text-right tabular-nums">{money(currency, p.totalBilled)}</td>
                   <td className="p-3 text-right tabular-nums">{money(currency, p.totalPaid)}</td>
                   <td className="p-3 text-right font-semibold tabular-nums">{money(currency, p.outstanding)}</td>
+                  {can(actor, "finance.payees.manage") ? (
+                    <td className="p-3">
+                      <details className="text-xs">
+                        <summary className="cursor-pointer font-medium text-primary-ink hover:underline">Edit</summary>
+                        <FinanceActionForm action={updatePayeeAction} submitLabel="Save payee" successMessage="Payee updated." className="mt-2 flex min-w-56 flex-col gap-2">
+                          <input type="hidden" name="payeeId" value={p.id} />
+                          <input name="name" required defaultValue={p.name} placeholder="Name" className={cn(inputClass, "h-8 text-xs")} />
+                          <select name="type" defaultValue={p.type} className={cn(inputClass, "h-8 text-xs")}>
+                            <option value="vendor">Vendor</option>
+                            <option value="contractor">Contractor</option>
+                            <option value="utility">Utility</option>
+                            <option value="government">Government</option>
+                            <option value="other">Other</option>
+                          </select>
+                          <input name="email" defaultValue={p.email ?? ""} placeholder="Email" className={cn(inputClass, "h-8 text-xs")} />
+                          <input name="phone" defaultValue={p.phone ?? ""} placeholder="Phone" className={cn(inputClass, "h-8 text-xs")} />
+                          <input name="taxId" defaultValue={p.taxId ?? ""} placeholder="GSTIN / Tax ID" className={cn(inputClass, "h-8 text-xs")} />
+                          <select name="defaultCategoryId" defaultValue={p.defaultCategoryId ?? ""} className={cn(inputClass, "h-8 text-xs")}>
+                            <option value="">No default category</option>
+                            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                          <select name="isActive" defaultValue={p.isActive ? "true" : "false"} className={cn(inputClass, "h-8 text-xs")}>
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                          </select>
+                        </FinanceActionForm>
+                      </details>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

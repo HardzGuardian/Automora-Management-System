@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, withTransaction } from "@/db";
 import {
   companies,
@@ -63,6 +63,7 @@ export type PartnerClaimDTO = {
   reviewNotes: string | null;
   submittedBy: string | null;
   submittedAt: Date;
+  reimbursements?: Array<{ id: string; amount: string; reimbursementDate: string; status: string }>;
 };
 
 export async function listPartnerEligibleEmployees(actor: Actor) {
@@ -141,6 +142,33 @@ export async function listPartnerClaims(actor: Actor, partnerEmployeeId?: string
     .where(and(...filters))
     .orderBy(desc(partnerExpenseClaims.expenseDate), desc(partnerExpenseClaims.submittedAt));
 
+  const claimIds = rows.map((r) => r.id);
+  const reimbMap = new Map<string, Array<{ id: string; amount: string; reimbursementDate: string; status: string }>>();
+  if (claimIds.length > 0) {
+    const reimbRows = await db
+      .select({
+        id: reimbursements.id,
+        claimId: reimbursements.claimId,
+        amount: reimbursements.amount,
+        reimbursementDate: reimbursements.reimbursementDate,
+        status: reimbursements.status,
+      })
+      .from(reimbursements)
+      .where(
+        and(
+          eq(reimbursements.companyId, actor.companyId),
+          inArray(reimbursements.claimId, claimIds),
+          ne(reimbursements.status, "reversed"),
+        ),
+      )
+      .orderBy(desc(reimbursements.reimbursementDate));
+    for (const rr of reimbRows) {
+      const list = reimbMap.get(rr.claimId) ?? [];
+      list.push({ id: rr.id, amount: fromMinor(toMinor(rr.amount)), reimbursementDate: rr.reimbursementDate, status: rr.status });
+      reimbMap.set(rr.claimId, list);
+    }
+  }
+
   return rows.map((r) => {
     const amount = fromMinor(toMinor(r.amount));
     const reimbursedAmount = fromMinor(toMinor(r.reimbursedAmount));
@@ -149,6 +177,7 @@ export async function listPartnerClaims(actor: Actor, partnerEmployeeId?: string
       amount,
       reimbursedAmount,
       remainingAmount: subMoneyStr(amount, reimbursedAmount),
+      reimbursements: reimbMap.get(r.id) ?? [],
     };
   });
 }

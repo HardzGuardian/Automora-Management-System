@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, withTransaction } from "@/db";
 import {
   companies,
@@ -64,6 +64,7 @@ export type EmployeePaymentRecordDTO = {
   approvalStatus: "not_required" | "pending" | "approved" | "rejected";
   rejectionReason: string | null;
   notes: string | null;
+  disbursements?: Array<{ id: string; amount: string; paymentDate: string; status: string }>;
 };
 
 export async function listEmployeePaymentRecords(
@@ -106,6 +107,33 @@ export async function listEmployeePaymentRecords(
     .where(and(...filters))
     .orderBy(desc(employeePaymentRecords.createdAt));
 
+  const recordIds = rows.map((r) => r.id);
+  const disbMap = new Map<string, Array<{ id: string; amount: string; paymentDate: string; status: string }>>();
+  if (recordIds.length > 0) {
+    const disbRows = await db
+      .select({
+        id: employeePaymentDisbursements.id,
+        employeePaymentId: employeePaymentDisbursements.employeePaymentId,
+        amount: employeePaymentDisbursements.amount,
+        paymentDate: employeePaymentDisbursements.paymentDate,
+        status: employeePaymentDisbursements.status,
+      })
+      .from(employeePaymentDisbursements)
+      .where(
+        and(
+          eq(employeePaymentDisbursements.companyId, actor.companyId),
+          inArray(employeePaymentDisbursements.employeePaymentId, recordIds),
+          ne(employeePaymentDisbursements.status, "reversed"),
+        ),
+      )
+      .orderBy(desc(employeePaymentDisbursements.paymentDate));
+    for (const d of disbRows) {
+      const list = disbMap.get(d.employeePaymentId) ?? [];
+      list.push({ id: d.id, amount: fromMinor(toMinor(d.amount)), paymentDate: d.paymentDate, status: d.status });
+      disbMap.set(d.employeePaymentId, list);
+    }
+  }
+
   return rows.map((r) => {
     const netAmount = fromMinor(toMinor(r.netAmount));
     const paidAmount = fromMinor(toMinor(r.paidAmount));
@@ -117,6 +145,7 @@ export async function listEmployeePaymentRecords(
       netAmount,
       paidAmount,
       remainingAmount: subMoneyStr(netAmount, paidAmount),
+      disbursements: disbMap.get(r.id) ?? [],
     };
   });
 }

@@ -5,7 +5,7 @@ import { activityLogs, permissions, rolePermissions, roles, user, userRoles } fr
 import { ALL_PERMISSION_KEYS } from "@/lib/permissions";
 import { loadActor } from "@/lib/auth/load-actor";
 import { createCompany, createUser, grantPermissions, buildActor } from "@/test/factories";
-import { assignRole, createRole, listRoles, removeRole, setRolePermissions } from "./roles";
+import { assignRole, createRole, deleteRole, listRoles, removeRole, setRolePermissions, updateRole } from "./roles";
 
 const GRANTABLE = ["tasks.create", "tasks.assign"] as const;
 
@@ -159,5 +159,24 @@ describe("privilege escalation guards", () => {
     const [sys2] = await db.insert(roles).values({ companyId: full.company.id, name: "Super Admin", isSystem: true }).returning();
     const target2 = await createUser(full.company.id);
     await expect(assignRole(full.actor, target2.id, sys2.id)).resolves.toBeUndefined();
+  });
+});
+
+describe("custom role update & delete", () => {
+  it("renames and deletes an unused custom role, while protecting assigned or system roles", async () => {
+    const a = await admin();
+    const role = await createRole(a.actor, { name: "QA Reviewer", description: "Initial" });
+    const renamed = await updateRole(a.actor, role.id, { name: "QA Lead", description: "Updated" });
+    expect(renamed.name).toBe("QA Lead");
+    expect(renamed.description).toBe("Updated");
+
+    const target = await createUser(a.company.id);
+    await assignRole(a.actor, target.id, role.id);
+    await expect(deleteRole(a.actor, role.id)).rejects.toMatchObject({ code: "CONFLICT" });
+
+    await removeRole(a.actor, target.id, role.id);
+    await deleteRole(a.actor, role.id);
+    const remaining = await listRoles(a.actor);
+    expect(remaining.some((r) => r.id === role.id)).toBe(false);
   });
 });

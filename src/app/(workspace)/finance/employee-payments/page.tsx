@@ -20,6 +20,7 @@ import {
   approveEmployeePaymentAction,
   createEmployeePaymentAction,
   disburseEmployeePaymentAction,
+  reverseEmployeeDisbursementAction,
 } from "./actions";
 
 export const metadata = { title: "Employee Payments · Finance" };
@@ -185,6 +186,18 @@ export default async function EmployeePaymentsPage() {
                           </select>
                           <input name="reference" placeholder="Ref" className={cn(inputClass, "h-8 w-24 text-xs")} />
                         </FinanceActionForm>
+                      ) : null}
+
+                      {(r.disbursements?.length ?? 0) > 0 && can(actor, "finance.employee_payments.pay") ? (
+                        <div className="flex flex-col gap-1.5 border-t border-border pt-2">
+                          {r.disbursements!.map((dbRow) => (
+                            <FinanceActionForm key={dbRow.id} action={reverseEmployeeDisbursementAction} submitLabel="Reverse" variant="danger" className="flex flex-wrap items-center gap-1.5">
+                              <input type="hidden" name="disbursementId" value={dbRow.id} />
+                              <span className="text-xs text-muted">{money(r.currency, dbRow.amount)} · {dbRow.paymentDate}</span>
+                              <input name="reason" required placeholder="Reverse reason" className={cn(inputClass, "h-8 w-32 text-xs")} />
+                            </FinanceActionForm>
+                          ))}
+                        </div>
                       ) : null}
                     </div>
                   </td>

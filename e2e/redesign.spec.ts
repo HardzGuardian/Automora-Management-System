@@ -14,10 +14,13 @@ test("new project: details, a reference document and a team; the document shows 
   await page.setInputFiles("#np-files", { name: "brief.pdf", mimeType: "application/pdf", buffer: PDF });
   await expect(page.getByText("brief.pdf")).toBeVisible();
 
-  // The team is required, and the page says so.
+  // Project name is required, and the alert says so near the submit action.
+  await page.locator("#np-name").fill("");
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Choose the team" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter a project name." })).toBeVisible();
 
+  await page.locator("#np-name").fill(name);
+  await page.locator("#np-budget").fill("1,500");
   await page.getByRole("button", { name: /Team A/ }).click();
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("status")).toContainText("1 reference document");
@@ -25,7 +28,6 @@ test("new project: details, a reference document and a team; the document shows 
 
   await page.goto("/documents");
   await page.getByLabel("Search documents").fill("brief");
-  await page.getByRole("button", { name: "Search" }).click();
   const row = page.getByRole("listitem").filter({ hasText: name });
   await expect(row).toContainText("brief.pdf");
   const res = await page.request.get((await row.getByRole("link", { name: /Download/ }).getAttribute("href"))!);
@@ -73,7 +75,6 @@ test("team page lists teams; opening one shows members with task counts; search 
   await teams.locator("summary").first().click();
   await expect(teams.getByRole("row", { name: /Ravi Employee/ })).toContainText(/[0-9]/);
   await page.getByLabel("Search teams").fill("zzz-no-such-team");
-  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText(/No team matches/)).toBeVisible();
   await page.getByRole("link", { name: "Clear" }).click();
   await page.getByRole("link", { name: "Add team" }).click();
@@ -136,4 +137,48 @@ test("quick New task panel: validation and success state", async ({ page }) => {
   await panel.getByRole("button", { name: "Close" }).click();
   await page.goto("/tasks");
   await expect(page.getByRole("link", { name: "Quick task from the panel" })).toBeVisible();
+});
+
+test("projects without team, team archive, quotation PDF 200, and employee settings redirect", async ({ page }) => {
+  await login(page, ADMIN);
+
+  // Project without assigning a team + comma-formatted budget succeeds.
+  const projName = `NoTeam ${Date.now().toString().slice(-6)}`;
+  await page.goto("/projects/new");
+  await page.locator("#np-name").fill(projName);
+  await page.locator("#np-budget").fill("2,500.50");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("status")).toContainText(projName);
+
+  // Create & archive a disposable team.
+  await page.goto("/teams/new");
+  const tempTeamName = `ArchiveMe ${Date.now().toString().slice(-6)}`;
+  await page.getByLabel("Team name").fill(tempTeamName);
+  await page.getByRole("button", { name: "Create team" }).click();
+  await page.waitForURL(/\/teams/);
+  const teamsRegion = page.getByRole("region", { name: "Teams" });
+  const card = teamsRegion.locator("li").filter({ hasText: tempTeamName });
+  await card.locator("summary").click();
+  await card.getByRole("link", { name: "Edit team and members" }).click();
+  await page.getByRole("button", { name: "Archive team" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Archive team" }).click();
+  await page.waitForURL(/\/teams$/);
+  await expect(page.getByText(tempTeamName)).toHaveCount(0);
+
+  // Quotation PDF endpoint returns 200 application/pdf (fallback works without dev Chromium binary mismatches).
+  await page.goto("/quotations");
+  const qLink = page.locator('a[href^="/quotations/"]:not([href="/quotations/new"]):not([href="/quotations/services"]):not([href="/quotations/templates"])').first();
+  if (await qLink.count()) {
+    const qHref = (await qLink.getAttribute("href"))!;
+    const pdfRes = await page.request.get(`/api${qHref}/pdf`);
+    expect(pdfRes.status()).toBe(200);
+    expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
+  }
+
+  // Employee direct access to /settings is gated by SettingsLayout notFound().
+  await page.context().clearCookies();
+  await login(page, EMPLOYEE);
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "We cannot find that page" })).toBeVisible();
 });

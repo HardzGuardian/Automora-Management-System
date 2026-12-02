@@ -99,6 +99,57 @@ export async function createServiceCategory(actor: Actor, input: { name: string;
   });
 }
 
+export async function updateServiceCategory(
+  actor: Actor,
+  id: string,
+  input: { name?: string; sortOrder?: number; archived?: boolean },
+): Promise<ServiceCategoryDTO> {
+  requirePermission(actor, "quotation.manage_services");
+  return withTransaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(serviceCategories)
+      .where(and(eq(serviceCategories.id, id), eq(serviceCategories.companyId, actor.companyId)))
+      .limit(1);
+    if (!before) throw new DomainError("NOT_FOUND", "Service category not found.");
+
+    const name = input.name !== undefined ? createServiceCategorySchema.shape.name.parse(input.name) : before.name;
+    const sortOrder = input.sortOrder !== undefined ? createServiceCategorySchema.shape.sortOrder.parse(input.sortOrder) : before.sortOrder;
+
+    if (name !== before.name) {
+      const [dup] = await tx
+        .select({ id: serviceCategories.id })
+        .from(serviceCategories)
+        .where(
+          and(
+            eq(serviceCategories.companyId, actor.companyId),
+            isNull(serviceCategories.archivedAt),
+            ne(serviceCategories.id, id),
+            sql`lower(btrim(${serviceCategories.name})) = lower(btrim(${name}))`,
+          ),
+        )
+        .limit(1);
+      if (dup) throw new DomainError("CONFLICT", "A service category with this name already exists.");
+    }
+
+    const archivedAt = input.archived === undefined ? before.archivedAt : input.archived ? new Date() : null;
+    const [row] = await tx
+      .update(serviceCategories)
+      .set({ name, sortOrder, archivedAt })
+      .where(eq(serviceCategories.id, id))
+      .returning();
+    await audit.record(tx, {
+      actor,
+      entity: "service_category",
+      entityId: id,
+      action: "service_category.updated",
+      before: { name: before.name, sortOrder: before.sortOrder, archivedAt: before.archivedAt },
+      after: { name: row.name, sortOrder: row.sortOrder, archivedAt: row.archivedAt },
+    });
+    return { id: row.id, name: row.name, sortOrder: row.sortOrder, archived: row.archivedAt !== null };
+  });
+}
+
 export async function listServices(actor: Actor, input: Partial<Record<string, unknown>> = {}): Promise<{ rows: ServiceDTO[]; total: number }> {
   if (!actor.permissions.has("quotation.view") && !actor.permissions.has("quotation.manage_services") && !actor.permissions.has("quotation.create")) {
     throw new DomainError("FORBIDDEN", "You do not have access to the service catalogue.");

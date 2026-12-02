@@ -19,6 +19,7 @@ import { FinanceSubnav } from "../_components/finance-subnav";
 import { money } from "../../invoices/_components/finance-ui";
 import {
   reimbursePartnerClaimAction,
+  reverseReimbursementAction,
   reviewPartnerClaimAction,
   submitPartnerClaimAction,
 } from "./actions";
@@ -186,6 +187,18 @@ export default async function PartnerClaimsPage() {
                           </select>
                           <input name="reference" placeholder="Ref" className={cn(inputClass, "h-8 w-24 text-xs")} />
                         </FinanceActionForm>
+                      ) : null}
+
+                      {(c.reimbursements?.length ?? 0) > 0 && canReimburse ? (
+                        <div className="flex flex-col gap-1.5 border-t border-border pt-2">
+                          {c.reimbursements!.map((rb) => (
+                            <FinanceActionForm key={rb.id} action={reverseReimbursementAction} submitLabel="Reverse" variant="danger" className="flex flex-wrap items-center gap-1.5">
+                              <input type="hidden" name="reimbursementId" value={rb.id} />
+                              <span className="text-xs text-muted">{money(c.currency, rb.amount)} · {rb.reimbursementDate}</span>
+                              <input name="reason" required placeholder="Reverse reason" className={cn(inputClass, "h-8 w-32 text-xs")} />
+                            </FinanceActionForm>
+                          ))}
+                        </div>
                       ) : null}
                     </div>
                   </td>

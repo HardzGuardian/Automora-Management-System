@@ -2,7 +2,19 @@ import { z } from "zod";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "@/db/schema";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
-const money = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Use a non-negative amount with up to 2 decimals");
+const normalizeMoney = (v: unknown) => {
+  if (typeof v !== "string") return v;
+  const cleaned = v.replace(/[\s,]+/g, "");
+  return cleaned === "" ? null : cleaned;
+};
+const money = z.preprocess(
+  normalizeMoney,
+  z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Use a non-negative amount with up to 2 decimals").nullable().optional(),
+);
+const updateMoney = z.preprocess(
+  normalizeMoney,
+  z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Use a non-negative amount with up to 2 decimals").nullable(),
+);
 const currency = z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code");
 const optionalText = (max: number) =>
   z
@@ -25,7 +37,7 @@ export const createProjectSchema = z
     ownerEmployeeId: z.string().uuid(),
     startDate: isoDate.nullable().optional(),
     dueDate: isoDate.nullable().optional(),
-    budgetAmount: money.nullable().optional(),
+    budgetAmount: money,
     currency: currency.optional(),
   })
   .strict()
@@ -39,7 +51,7 @@ export const updateProjectSchema = z
     description: optionalText(4000),
     startDate: isoDate.nullable(),
     dueDate: isoDate.nullable(),
-    budgetAmount: money.nullable(),
+    budgetAmount: updateMoney,
     currency,
   })
   .partial()

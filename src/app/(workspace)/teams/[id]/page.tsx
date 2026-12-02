@@ -14,6 +14,7 @@ import { listEmployees } from "@/modules/employees";
 import { getTeam } from "@/modules/teams";
 import {
   addMemberAction,
+  archiveTeamAction,
   removeMemberAction,
   setRoleAction,
 } from "../actions";
@@ -46,9 +47,20 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       crumbs={[{ label: "Teams", href: "/teams" }, { label: team.name }]}
       toolbar={
         manage ? (
-          <Link href={`/teams/${id}/edit`} className={buttonClass("secondary", "min-h-9")}>
-            Edit team
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`/teams/${id}/edit`} className={buttonClass("secondary", "min-h-9")}>
+              Edit team
+            </Link>
+            <ConfirmForm
+              action={archiveTeamAction}
+              label="Archive team"
+              title={`Archive ${team.name}?`}
+              description="The team will be archived and hidden from active lists. Existing projects, tasks, and member history remain intact."
+              confirmLabel="Archive team"
+            >
+              <input type="hidden" name="id" value={id} />
+            </ConfirmForm>
+          </div>
         ) : null
       }
     >

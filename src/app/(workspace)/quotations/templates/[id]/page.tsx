@@ -8,6 +8,7 @@ import { requireActor } from "@/lib/auth/require-actor";
 import { DomainError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { getTemplate } from "@/modules/quotations";
+import { toggleTemplateArchiveAction } from "../../actions";
 import { TemplateEditor } from "../template-editor";
 
 export const metadata = { title: "Quotation Template" };
@@ -37,9 +38,20 @@ export default async function QuotationTemplateDetailPage({ params }: { params: 
         ]}
         description={data.template.serviceFamily ?? "HTML quotation template"}
         actions={
-          <Link href="/quotations/templates" className={buttonClass("secondary", "min-h-9")}>
-            All templates
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {canManage ? (
+              <form action={toggleTemplateArchiveAction}>
+                <input type="hidden" name="id" value={data.template.id} />
+                {data.template.status === "Archived" ? <input type="hidden" name="restore" value="1" /> : null}
+                <button type="submit" className={buttonClass("secondary", "min-h-9")}>
+                  {data.template.status === "Archived" ? "Restore template" : "Archive template"}
+                </button>
+              </form>
+            ) : null}
+            <Link href="/quotations/templates" className={buttonClass("secondary", "min-h-9")}>
+              All templates
+            </Link>
+          </div>
         }
       />
 

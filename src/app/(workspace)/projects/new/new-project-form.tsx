@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
@@ -16,7 +16,7 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.csv,.txt";
 
 const fmtSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-type Created = { id: string; name: string; client: string; teamLabel: string; people: string[]; uploaded: number; failed: string[]; teamError?: string };
+type Created = { id: string; name: string; client: string; teamLabel: string | null; people: string[]; uploaded: number; failed: string[]; teamError?: string };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -27,7 +27,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { clients: ClientOption[]; teams: TeamOption[]; owners: OwnerOption[]; defaultOwnerId: string }) {
+export function NewProjectForm({
+  clients,
+  teams,
+  owners,
+  defaultOwnerId,
+  hasActorEmployee = true,
+}: {
+  clients: ClientOption[];
+  teams: TeamOption[];
+  owners: OwnerOption[];
+  defaultOwnerId: string;
+  hasActorEmployee?: boolean;
+}) {
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -39,10 +51,15 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
   const [fileNote, setFileNote] = useState<string | null>(null);
   const [teamId, setTeamId] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [created, setCreated] = useState<Created | null>(null);
   const [pending, start] = useTransition();
   const picker = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [error]);
 
   const addFiles = (list: FileList | File[]) => {
     const incoming = Array.from(list);
@@ -55,21 +72,33 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
 
   const submit = () => {
     setError(null);
-    setNameError(null);
+    setFieldErrors({});
     if (!name.trim()) {
-      setNameError("Enter a project name.");
+      setFieldErrors({ name: ["Enter a project name."] });
       setError("Enter a project name.");
       return;
     }
-    if (!teamId) {
-      setError("Choose the team this project is assigned to.");
+    const normalizedBudget = budget.replace(/[\s,]+/g, "");
+    if (normalizedBudget && !/^\d{1,12}(\.\d{1,2})?$/.test(normalizedBudget)) {
+      const msg = "Enter a non-negative budget amount with up to 2 decimals (e.g. 25000 or 25000.00).";
+      setFieldErrors({ budgetAmount: [msg] });
+      setError(msg);
       return;
     }
     start(async () => {
-      const r = await createProjectSetupAction({ name, clientId, dueDate, description, teamId, startDate, budgetAmount: budget, ownerEmployeeId: ownerId });
+      const r = await createProjectSetupAction({
+        name,
+        clientId,
+        dueDate,
+        description,
+        teamId: teamId || undefined,
+        startDate,
+        budgetAmount: normalizedBudget,
+        ownerEmployeeId: ownerId,
+      });
       if (!r.ok) {
         setError(r.error);
-        setNameError(r.fieldErrors?.name?.[0] ?? null);
+        setFieldErrors(r.fieldErrors ?? {});
         return;
       }
       let uploaded = 0;
@@ -104,7 +133,7 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
         </div>
         <p className="m-0 leading-relaxed text-body">
           “{created.name}” was created for {created.client} with {created.uploaded} reference document{created.uploaded === 1 ? "" : "s"}
-          {created.teamError ? "." : ` and assigned to ${created.teamLabel}.`}
+          {created.teamError || !created.teamLabel ? "." : ` and assigned to ${created.teamLabel}.`}
           {!created.teamError && created.people.length ? ` ${created.people.join(", ")} can see it now.` : ""}
         </p>
         {created.teamError ? <p role="alert" className="m-0 rounded-md bg-warning-soft p-3 text-sm text-warning">The team could not be assigned: {created.teamError} Open the project to try again.</p> : null}
@@ -122,14 +151,13 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
     );
   }
 
+  const nameError = fieldErrors.name?.[0] ?? null;
+  const dueDateError = fieldErrors.dueDate?.[0] ?? null;
+  const budgetError = fieldErrors.budgetAmount?.[0] ?? null;
+  const ownerError = fieldErrors.ownerEmployeeId?.[0] ?? null;
+
   return (
     <div className="flex flex-col gap-5">
-      {error ? (
-        <p role="alert" className="m-0 rounded-lg bg-danger-soft px-4 py-3 font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-
       <Section title="1. Project details">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="np-name" className="font-medium">
@@ -142,13 +170,14 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
             onChange={(e) => {
               setName(e.target.value);
               setError(null);
-              setNameError(null);
+              setFieldErrors((cur) => ({ ...cur, name: [] }));
             }}
             placeholder="For example, Website relaunch"
             className={inputClass}
             aria-invalid={nameError ? true : undefined}
             maxLength={200}
           />
+          {nameError ? <span className="text-xs text-danger">{nameError}</span> : null}
         </div>
         <div className="flex flex-wrap gap-4">
           <div className="flex min-w-60 flex-1 flex-col gap-1.5">
@@ -162,7 +191,19 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
           </div>
           <div className="flex min-w-48 flex-1 flex-col gap-1.5">
             <label htmlFor="np-due" className="font-medium">Due date</label>
-            <input id="np-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={inputClass} />
+            <input
+              id="np-due"
+              type="date"
+              value={dueDate}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                setError(null);
+                setFieldErrors((cur) => ({ ...cur, dueDate: [] }));
+              }}
+              aria-invalid={dueDateError ? true : undefined}
+              className={inputClass}
+            />
+            {dueDateError ? <span className="text-xs text-danger">{dueDateError}</span> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-4">
@@ -172,16 +213,41 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
           </div>
           <div className="flex min-w-48 flex-1 flex-col gap-1.5">
             <label htmlFor="np-budget" className="font-medium">Budget</label>
-            <input id="np-budget" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="For example, 250000" className={inputClass} />
+            <input
+              id="np-budget"
+              inputMode="decimal"
+              value={budget}
+              onChange={(e) => {
+                setBudget(e.target.value);
+                setError(null);
+                setFieldErrors((cur) => ({ ...cur, budgetAmount: [] }));
+              }}
+              placeholder="For example, 250000"
+              aria-invalid={budgetError ? true : undefined}
+              className={inputClass}
+            />
+            {budgetError ? <span className="text-xs text-danger">{budgetError}</span> : null}
           </div>
           <div className="flex min-w-60 flex-1 flex-col gap-1.5">
             <label htmlFor="np-owner" className="font-medium">Project owner</label>
-            <select id="np-owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className={inputClass}>
-              {owners.length === 0 || !owners.some((o) => o.id === ownerId) ? <option value={ownerId}>Me</option> : null}
+            <select
+              id="np-owner"
+              value={ownerId}
+              onChange={(e) => {
+                setOwnerId(e.target.value);
+                setError(null);
+                setFieldErrors((cur) => ({ ...cur, ownerEmployeeId: [] }));
+              }}
+              aria-invalid={ownerError ? true : undefined}
+              className={inputClass}
+            >
+              {hasActorEmployee && (owners.length === 0 || !owners.some((o) => o.id === ownerId)) ? <option value={ownerId}>Me</option> : null}
+              {!hasActorEmployee && owners.length === 0 ? <option value="">No active employees available</option> : null}
               {owners.map((o) => (
                 <option key={o.id} value={o.id}>{o.name}</option>
               ))}
             </select>
+            {ownerError ? <span className="text-xs text-danger">{ownerError}</span> : null}
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -241,9 +307,12 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
         ) : null}
       </Section>
 
-      <Section title="3. Assign to a team">
+      <Section title="3. Assign to a team (optional)">
         {teams.length === 0 ? (
-          <p className="m-0 text-sm text-muted">There are no teams yet. Create a team under Team first, then assign the project to it.</p>
+          <p className="m-0 text-sm text-muted">
+            No teams available yet. You can still create this project now and assign a team later, or{" "}
+            <Link href="/teams/new" className="font-medium text-primary-ink underline">create a team</Link> first.
+          </p>
         ) : (
           <div role="group" aria-label="Teams" className="flex flex-col gap-2.5">
             {teams.map((t) => {
@@ -254,7 +323,7 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
                   type="button"
                   aria-pressed={on}
                   onClick={() => {
-                    setTeamId(t.id);
+                    setTeamId((cur) => (cur === t.id ? "" : t.id));
                     setError(null);
                   }}
                   className={cn(
@@ -275,9 +344,15 @@ export function NewProjectForm({ clients, teams, owners, defaultOwnerId }: { cli
           </div>
         )}
         <p className="m-0 text-[13px] leading-normal text-muted">
-          Every active member gets the project and its open tasks. People who join the team later get them too.
+          Optional. If you choose a team, every active member gets the project and its open tasks. You can also assign teams from the project page later.
         </p>
       </Section>
+
+      {error ? (
+        <p ref={errorRef} role="alert" className="m-0 rounded-lg bg-danger-soft px-4 py-3 font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
 
       <div className="flex gap-2.5">
         <button type="button" onClick={submit} disabled={pending} className={cn(buttonClass("primary"), "px-[22px] font-semibold")}>

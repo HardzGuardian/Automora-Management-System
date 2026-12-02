@@ -27,31 +27,9 @@ import { addProjectDocument, removeProjectDocument } from "@/modules/documents";
 import { listTeamCards } from "@/modules/teams";
 import { changeTaskStatus, createTask, getTask, setTaskAssignee } from "@/modules/tasks";
 
-export type ProjectFormState = { error?: string; fieldErrors?: Record<string, string[]> };
-
 const str = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
 const nullable = (v: FormDataEntryValue | null) => (str(v).trim() === "" ? null : str(v).trim());
 const uuid = z.string().uuid();
-
-export async function createProjectAction(_prev: ProjectFormState, fd: FormData): Promise<ProjectFormState> {
-  const actor = await requireActor();
-  const type = str(fd.get("type")) === "Internal" ? "Internal" : "Client";
-  const r = await toActionResult(() =>
-    createProject(actor, {
-      name: str(fd.get("name")),
-      description: nullable(fd.get("description")),
-      type,
-      clientId: type === "Client" ? nullable(fd.get("clientId")) : null,
-      ownerEmployeeId: str(fd.get("ownerEmployeeId")),
-      startDate: nullable(fd.get("startDate")),
-      dueDate: nullable(fd.get("dueDate")),
-      budgetAmount: nullable(fd.get("budgetAmount")),
-    }),
-  );
-  if (!r.ok) return { error: r.error.message, fieldErrors: r.error.fieldErrors };
-  revalidatePath("/projects");
-  redirect(`/projects/${r.data.id}`);
-}
 
 export async function changeStatusAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
@@ -106,25 +84,34 @@ export async function unassignProjectTeamAction(fd: FormData): Promise<void> {
   if (!r.ok) redirect(`/projects/${id}?error=${encodeURIComponent(r.error.message)}`);
 }
 
-export type SetupInput = { name: string; clientId: string; dueDate: string; description: string; teamId: string; startDate?: string; budgetAmount?: string; ownerEmployeeId?: string };
+export type SetupInput = { name: string; clientId: string; dueDate: string; description: string; teamId?: string; startDate?: string; budgetAmount?: string; ownerEmployeeId?: string };
 export type SetupResult =
-  | { ok: true; id: string; teamLabel: string; people: string[]; teamError?: string }
+  | { ok: true; id: string; teamLabel: string | null; people: string[]; teamError?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
 
 /**
- * Step one of the New project page: the details and the team. Documents follow one by one through
+ * Step one of the New project page: the details and optional team assignment. Documents follow one by one through
  * uploadProjectDocumentAction, because a Server Action request is limited to one upload's size.
  */
 export async function createProjectSetupAction(input: SetupInput): Promise<SetupResult> {
   const actor = await requireActor();
   if (!input.name.trim()) return { ok: false, error: "Enter a project name.", fieldErrors: { name: ["Enter a project name."] } };
-  if (!input.teamId) return { ok: false, error: "Choose the team this project is assigned to." };
   const ownerEmployeeId = input.ownerEmployeeId?.trim() || actor.employeeId;
-  if (!ownerEmployeeId) return { ok: false, error: "Choose the project owner. Your account has no employee record, so it cannot own a project." };
+  if (!ownerEmployeeId) {
+    return {
+      ok: false,
+      error: "Choose a project owner. Your user account has no linked employee record.",
+      fieldErrors: { ownerEmployeeId: ["Choose an active employee as the project owner."] },
+    };
+  }
 
-  const cards = await listTeamCards(actor, "projects.members.manage");
-  const team = cards.find((t) => t.id === input.teamId);
-  if (!team) return { ok: false, error: "That team is not available. Choose another." };
+  const requestedTeamId = input.teamId?.trim() || "";
+  let selectedTeam: Awaited<ReturnType<typeof listTeamCards>>[number] | null = null;
+  if (requestedTeamId) {
+    const cards = await listTeamCards(actor, "projects.members.manage");
+    selectedTeam = cards.find((t) => t.id === requestedTeamId) ?? null;
+    if (!selectedTeam) return { ok: false, error: "That team is not available. Choose another." };
+  }
 
   const clientId = input.clientId.trim() || null;
   const r = await toActionResult(() =>
@@ -139,17 +126,25 @@ export async function createProjectSetupAction(input: SetupInput): Promise<Setup
       budgetAmount: input.budgetAmount?.trim() || null,
     }),
   );
-  if (!r.ok) return { ok: false, error: r.error.message, fieldErrors: r.error.fieldErrors };
+  if (!r.ok) {
+    const firstFieldError = r.error.fieldErrors ? Object.values(r.error.fieldErrors).flat()[0] : undefined;
+    return { ok: false, error: firstFieldError ?? r.error.message, fieldErrors: r.error.fieldErrors };
+  }
 
-  const assigned = await toActionResult(() => assignProjectToTeam(actor, r.data.id, team.id));
+  let teamError: string | undefined;
+  if (selectedTeam) {
+    const assigned = await toActionResult(() => assignProjectToTeam(actor, r.data.id, selectedTeam.id));
+    if (!assigned.ok) teamError = assigned.error.message;
+  }
+
   revalidatePath("/projects");
   revalidatePath("/teams");
   return {
     ok: true,
     id: r.data.id,
-    teamLabel: `${team.department}, ${team.name}`,
-    people: team.people,
-    teamError: assigned.ok ? undefined : assigned.error.message,
+    teamLabel: selectedTeam ? `${selectedTeam.department}, ${selectedTeam.name}` : null,
+    people: selectedTeam?.people ?? [],
+    teamError,
   };
 }
 

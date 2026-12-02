@@ -1,8 +1,8 @@
 import "server-only";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, withTransaction, type Tx } from "@/db";
-import { permissions, rolePermissions, roles, user, userRoles } from "@/db/schema";
+import { invitations, permissions, rolePermissions, roles, user, userRoles } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { DomainError } from "@/lib/errors";
 import {
@@ -97,6 +97,53 @@ export async function createRole(
       .returning();
     await audit.record(tx, { actor, entity: "role", entityId: role.id, action: "role.created", after: { name: role.name } });
     return { id: role.id, name: role.name, description: role.description, isSystem: false, permissions: [] };
+  });
+}
+
+export async function updateRole(
+  actor: Actor,
+  roleId: string,
+  input: { name: string; description?: string },
+): Promise<RoleDTO> {
+  requirePermission(actor, "roles.manage");
+  const data = createRoleSchema.parse(input);
+  return withTransaction(async (tx) => {
+    const role = await loadRole(tx, actor, roleId);
+    if (role.isSystem) throw new DomainError("CONFLICT", "System roles cannot be renamed");
+    const [dup] = await tx
+      .select({ id: roles.id })
+      .from(roles)
+      .where(and(eq(roles.companyId, actor.companyId), sql`lower(btrim(${roles.name})) = lower(btrim(${data.name}))`, ne(roles.id, roleId)));
+    if (dup) throw new DomainError("CONFLICT", "A role with this name already exists");
+    const [updated] = await tx
+      .update(roles)
+      .set({ name: data.name, description: data.description ?? null })
+      .where(eq(roles.id, roleId))
+      .returning();
+    await audit.record(tx, {
+      actor,
+      entity: "role",
+      entityId: roleId,
+      action: "role.updated",
+      before: { name: role.name, description: role.description },
+      after: { name: updated.name, description: updated.description },
+    });
+    return { id: updated.id, name: updated.name, description: updated.description, isSystem: updated.isSystem, permissions: await keysFor(tx, updated.id) };
+  });
+}
+
+export async function deleteRole(actor: Actor, roleId: string): Promise<void> {
+  requirePermission(actor, "roles.manage");
+  await withTransaction(async (tx) => {
+    const role = await loadRole(tx, actor, roleId);
+    if (role.isSystem) throw new DomainError("CONFLICT", "System roles cannot be deleted");
+    const [{ assigned }] = await tx.select({ assigned: count() }).from(userRoles).where(eq(userRoles.roleId, roleId));
+    if (assigned > 0) throw new DomainError("CONFLICT", "Remove this role from all users before deleting it");
+    const [{ invited }] = await tx.select({ invited: count() }).from(invitations).where(eq(invitations.roleId, roleId));
+    if (invited > 0) throw new DomainError("CONFLICT", "Clear invitations referencing this role before deleting it");
+    await tx.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId));
+    await tx.delete(roles).where(eq(roles.id, roleId));
+    await audit.record(tx, { actor, entity: "role", entityId: roleId, action: "role.deleted", before: { name: role.name } });
   });
 }
 

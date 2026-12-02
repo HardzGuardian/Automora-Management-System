@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { AutoForm } from "@/components/ui/auto-form";
 import { formatDateTime } from "@/components/ui/format";
 import { Pager } from "@/components/ui/pager";
 import { EmptyState } from "@/components/ui/states";
@@ -37,7 +38,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
         Every important change across the company: who did it, to what, and when. Entries cannot be edited or erased.
       </p>
 
-      <form method="get" aria-label="Filter audit log" className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <AutoForm debounceInputs label="Filter audit log" className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs text-muted">
           Area
           <select name="entity" defaultValue={sp.entity ?? ""} className={inputClass}>
@@ -62,10 +63,10 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
           <input type="date" name="to" defaultValue={sp.to ?? ""} className={inputClass} />
         </label>
         <div className="flex items-end gap-2">
-          <button type="submit" className={buttonClass("primary")}>Apply filters</button>
+          <button type="submit" className="sr-only">Apply filters</button>
           {filtered ? <Link href="/settings/audit" className={buttonClass("secondary")}>Clear</Link> : null}
         </div>
-      </form>
+      </AutoForm>
 
       {list.rows.length === 0 ? (
         <EmptyState title="Nothing recorded" description={filtered ? "No entries match these filters." : "No changes have been recorded yet."} />

@@ -26,6 +26,7 @@ import {
   submitQuotationForApproval,
   updateQuotationDraft,
   updateService,
+  updateServiceCategory,
   updateTemplate,
   type CreateQuotationInput,
 } from "@/modules/quotations";
@@ -45,6 +46,29 @@ export async function createCategoryAction(_prev: ActionState, fd: FormData): Pr
   if (!r.ok) return { error: r.error.message };
   revalidatePath("/quotations/services");
   return { saved: true, message: "Category created." };
+}
+
+export async function updateCategoryFormAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const id = str(fd.get("id"));
+  const archived = fd.get("archived");
+  await flashed(() =>
+    updateServiceCategory(actor, id, {
+      ...(fd.has("name") ? { name: str(fd.get("name")) } : {}),
+      ...(fd.has("sortOrder") ? { sortOrder: Number(str(fd.get("sortOrder")) || "0") } : {}),
+      ...(archived !== null ? { archived: archived === "1" } : {}),
+    }),
+  );
+  revalidatePath("/quotations/services");
+}
+
+export async function toggleTemplateArchiveAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const id = str(fd.get("id"));
+  const restore = str(fd.get("restore")) === "1";
+  await flashed(() => updateTemplate(actor, id, { status: restore ? "Active" : "Archived" }));
+  revalidatePath("/quotations/templates");
+  revalidatePath(`/quotations/templates/${id}`);
 }
 
 export async function createServiceAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

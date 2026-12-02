@@ -8,6 +8,7 @@ import {
   recordExpensePayment,
   recordPayeeRefund,
   reviewExpenseApproval,
+  updatePayee,
   type FinanceActionResult,
 } from "@/modules/finance";
 
@@ -33,6 +34,31 @@ export async function createPayeeAction(
     });
     revalidatePath("/finance/outgoing");
     return { ok: true, data: { id: created.id } };
+  } catch (error) {
+    return financeActionFailure(error);
+  }
+}
+
+export async function updatePayeeAction(
+  _prev: FinanceActionResult<{ id: string }> | null,
+  formData: FormData,
+): Promise<FinanceActionResult<{ id: string }>> {
+  try {
+    const actor = await getActor();
+    const payeeId = text(formData, "payeeId");
+    const isActiveVal = text(formData, "isActive");
+    await updatePayee(actor, payeeId, {
+      name: text(formData, "name") || undefined,
+      type: (text(formData, "type") || undefined) as never,
+      email: text(formData, "email"),
+      phone: text(formData, "phone"),
+      taxId: text(formData, "taxId"),
+      defaultCategoryId: text(formData, "defaultCategoryId") || null,
+      notes: text(formData, "notes"),
+      isActive: isActiveVal ? isActiveVal === "true" : undefined,
+    });
+    revalidatePath("/finance/outgoing");
+    return { ok: true, data: { id: payeeId } };
   } catch (error) {
     return financeActionFailure(error);
   }

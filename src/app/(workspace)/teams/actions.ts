@@ -13,6 +13,7 @@ import {
   createTeam,
   removeTeamMember,
   setTeamMemberRole,
+  updateDepartment,
   updateTeam,
 } from "@/modules/teams";
 
@@ -28,6 +29,14 @@ function back(path: string, message?: string): never {
 export async function createDepartmentAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
   const r = await toActionResult(() => createDepartment(actor, { name: str(fd.get("name")), description: nullable(fd.get("description")) }));
+  revalidatePath("/teams");
+  back("/teams", r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
+}
+
+export async function updateDepartmentAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const id = uuid.parse(fd.get("id"));
+  const r = await toActionResult(() => updateDepartment(actor, id, { name: str(fd.get("name")), description: nullable(fd.get("description")) }));
   revalidatePath("/teams");
   back("/teams", r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
 }

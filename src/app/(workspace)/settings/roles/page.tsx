@@ -8,7 +8,7 @@ import { requireActor } from "@/lib/auth/require-actor";
 import { ALL_PERMISSION_KEYS, PERMISSION_GROUPS, can } from "@/lib/permissions";
 import { AREA_TITLES, PERMISSION_LABELS, permissionArea } from "@/lib/permissions/labels";
 import { listRoles } from "@/modules/auth";
-import { createRoleAction, savePermissionsAction } from "../actions";
+import { createRoleAction, deleteRoleAction, savePermissionsAction, updateRoleAction } from "../actions";
 
 export const metadata = { title: "Roles & permissions" };
 
@@ -97,10 +97,42 @@ export default async function RolesPage({ searchParams }: { searchParams: Promis
                 {role.description ? <p className="mt-1 text-sm text-muted">{role.description}</p> : null}
                 {locked ? <p className="mt-1 text-sm text-muted">Always has full access and cannot be edited.</p> : null}
               </div>
-              <Link href={href(role.id, !showKeys)} className={cn(linkClass, "text-sm")}>
-                {showKeys ? "Hide technical names" : "Show technical names"}
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                {canManage && !role.isSystem ? (
+                  <ConfirmForm
+                    action={deleteRoleAction}
+                    label="Delete role"
+                    title={`Delete ${role.name}?`}
+                    description="The custom role will be permanently removed if no users or invitations reference it."
+                    confirmLabel="Delete role"
+                    triggerClassName="min-h-8 px-3 text-xs"
+                  >
+                    <input type="hidden" name="roleId" value={role.id} />
+                  </ConfirmForm>
+                ) : null}
+                <Link href={href(role.id, !showKeys)} className={cn(linkClass, "text-sm")}>
+                  {showKeys ? "Hide technical names" : "Show technical names"}
+                </Link>
+              </div>
             </div>
+
+            {canManage && !role.isSystem ? (
+              <details className="rounded-lg border border-border bg-background/50 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-medium text-primary-ink">Rename or edit description</summary>
+                <form action={updateRoleAction} className="mt-3 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="roleId" value={role.id} />
+                  <Field id={`rename-role-${role.id}`} label="Name" required>
+                    <input id={`rename-role-${role.id}`} name="name" required minLength={2} maxLength={60} defaultValue={role.name} className={inputClass} />
+                  </Field>
+                  <Field id={`desc-role-${role.id}`} label="Description">
+                    <input id={`desc-role-${role.id}`} name="description" maxLength={300} defaultValue={role.description ?? ""} className={inputClass} />
+                  </Field>
+                  <button type="submit" className={buttonClass("secondary", "min-h-10")}>
+                    Save role
+                  </button>
+                </form>
+              </details>
+            ) : null}
 
             <ConfirmFormOrView canEdit={canManage && !locked} roleId={role.id} roleName={role.name}>
               <div className="flex flex-col gap-6">

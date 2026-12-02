@@ -1,3 +1,4 @@
+import { AutoForm } from "@/components/ui/auto-form";
 import { ControlPanel } from "@/components/ui/odoo";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { Icon } from "@/components/ui/icons";
@@ -33,7 +34,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     <div className="flex flex-col gap-5">
       <ControlPanel
         search={
-          <form role="search" className="flex w-full flex-wrap items-center gap-2">
+          <AutoForm label="Document filters" className="flex w-full flex-wrap items-center gap-2">
             <div className="relative w-full">
               <label htmlFor="doc-q" className="sr-only">Search documents</label>
               <Icon name="search" size={18} className="pointer-events-none absolute left-3 top-[11px] text-muted" />
@@ -47,8 +48,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               ))}
             </select>
             {kind ? <input type="hidden" name="type" value={kind} /> : null}
-            <button type="submit" className="h-10 rounded-lg border border-field bg-surface px-4 font-medium hover:bg-primary-soft">Search</button>
-          </form>
+            <button type="submit" className="sr-only">Search</button>
+          </AutoForm>
         }
         crumbs={[{ label: "Documents" }]}
         description={<>Every file across your projects. Admins add files inside a project; you can search and download.</>}

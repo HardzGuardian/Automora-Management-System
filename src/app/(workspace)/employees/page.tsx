@@ -1,5 +1,6 @@
 import { ControlPanel } from "@/components/ui/odoo";
 import Link from "next/link";
+import { AutoForm } from "@/components/ui/auto-form";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { Icon } from "@/components/ui/icons";
 import { Pager } from "@/components/ui/pager";
@@ -87,7 +88,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
       />
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <form method="get" aria-label="Department and sort" className="flex flex-wrap items-center gap-2">
+        <AutoForm debounceInputs label="Department and sort" className="flex flex-wrap items-center gap-2">
           {sp.q ? <input type="hidden" name="q" value={sp.q} /> : null}
           {status ? <input type="hidden" name="status" value={status} /> : null}
           <label htmlFor="emp-dept" className="sr-only">Department</label>
@@ -102,8 +103,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
             <option value="asc">Ascending</option>
             <option value="desc">Descending</option>
           </select>
-          <button type="submit" className={buttonClass("secondary")}>Apply</button>
-        </form>
+          <button type="submit" className="sr-only">Apply</button>
+        </AutoForm>
         <FilterPills
           label="Filter by status"
           pills={[

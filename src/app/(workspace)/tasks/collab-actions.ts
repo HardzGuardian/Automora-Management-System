@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireActor } from "@/lib/auth/require-actor";
 
-import { addComment, attachToTask, deleteComment, removeAttachment } from "@/modules/tasks";
+import { addComment, attachToTask, deleteComment, editComment, removeAttachment } from "@/modules/tasks";
 import { flashed } from "@/lib/flash";
 
 const uuid = z.string().uuid();
@@ -19,6 +19,13 @@ export async function addCommentAction(_prev: CollabState, fd: FormData): Promis
   if (!r.ok) return { error: r.error.fieldErrors?.body?.[0] ?? r.error.message };
   revalidatePath(`/tasks/${taskId}`);
   return { ok: true };
+}
+
+export async function editCommentFormAction(fd: FormData): Promise<void> {
+  const actor = await requireActor();
+  const taskId = uuid.parse(fd.get("taskId"));
+  await flashed(() => editComment(actor, uuid.parse(fd.get("commentId")), str(fd.get("body"))));
+  revalidatePath(`/tasks/${taskId}`);
 }
 
 export async function deleteCommentAction(fd: FormData): Promise<void> {

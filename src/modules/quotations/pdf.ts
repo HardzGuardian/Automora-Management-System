@@ -1,24 +1,44 @@
 import "server-only";
+import { existsSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { db } from "@/db";
 import { files, quotationVersions } from "@/db/schema";
 import { env } from "@/lib/env";
-import { DomainError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { getObject, newStorageKey, putObject } from "@/lib/storage";
 import type { FileAccessChecker } from "@/modules/files";
+import { renderHtmlFallbackPdf } from "./pdf-fallback";
+
+const SYSTEM_BROWSER_PATHS = [
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+];
+
+function findBrowserExecutable(): string | undefined {
+  if (env.CHROMIUM_EXECUTABLE_PATH && existsSync(env.CHROMIUM_EXECUTABLE_PATH)) {
+    return env.CHROMIUM_EXECUTABLE_PATH;
+  }
+  return SYSTEM_BROWSER_PATHS.find((p) => existsSync(p));
+}
 
 /**
- * Renders the exact rendered HTML quotation document to a print-ready A4 PDF buffer via headless Chromium.
- * This guarantees Preview and PDF share one rendering path.
+ * Renders the exact rendered HTML quotation document to a print-ready A4 PDF buffer via headless Chromium
+ * when available, falling back to a pure-JS @react-pdf/renderer document so PDF downloads never break.
  */
 export async function renderHtmlToPdfBuffer(html: string): Promise<Buffer> {
   try {
     const { chromium } = await import("@playwright/test");
+    const defaultExe = chromium.executablePath();
+    const executablePath = existsSync(defaultExe) ? defaultExe : findBrowserExecutable();
+    if (!executablePath) return await renderHtmlFallbackPdf(html);
     const browser = await chromium.launch({
       headless: true,
-      ...(env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: env.CHROMIUM_EXECUTABLE_PATH } : {}),
+      executablePath,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
     try {
@@ -33,11 +53,8 @@ export async function renderHtmlToPdfBuffer(html: string): Promise<Buffer> {
     } finally {
       await browser.close();
     }
-  } catch (err) {
-    throw new DomainError(
-      "CONFLICT",
-      `Unable to render quotation PDF. Ensure Chromium is installed for Playwright or set CHROMIUM_EXECUTABLE_PATH. (${err instanceof Error ? err.message : "unknown error"})`,
-    );
+  } catch {
+    return renderHtmlFallbackPdf(html);
   }
 }
 

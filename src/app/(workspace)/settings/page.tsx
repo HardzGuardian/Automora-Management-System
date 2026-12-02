@@ -8,5 +8,6 @@ export default async function SettingsIndex() {
   if (can(actor, "settings.read")) redirect("/settings/company");
   if (can(actor, "users.read")) redirect("/settings/users");
   if (can(actor, "roles.read")) redirect("/settings/roles");
-  redirect("/settings/security");
+  if (can(actor, "audit.read")) redirect("/settings/security");
+  redirect("/profile");
 }

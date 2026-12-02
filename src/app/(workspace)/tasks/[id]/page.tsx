@@ -21,7 +21,7 @@ import { getProject } from "@/modules/projects";
 import { allowedTransitions, getTask, isOwnTransitionAllowed, listAttachments, listComments, listTaskActivity } from "@/modules/tasks";
 import { toTimeline } from "../_components/activity";
 import { CommentForm, UploadForm } from "../_components/collab-forms";
-import { deleteCommentAction, removeAttachmentAction } from "../collab-actions";
+import { deleteCommentAction, editCommentFormAction, removeAttachmentAction } from "../collab-actions";
 import { addAssigneeAction, archiveTaskAction, changeStatusFormAction, removeAssigneeAction, logHoursAction, restoreTaskAction } from "../actions";
 
 const compact = "min-h-8 px-2.5 text-xs";
@@ -79,21 +79,38 @@ export default async function TaskDetailPage({ params, searchParams }: { params:
       ),
       actions:
         c.authorId === actor.userId || manage ? (
-          <ConfirmForm
-            action={deleteCommentAction}
-            triggerClassName={compact}
-            label={
-              <>
-                Delete<span className="sr-only"> comment by {c.authorName}</span>
-              </>
-            }
-            title="Delete this comment?"
-            description="The comment is removed for everyone. This cannot be undone."
-            confirmLabel="Delete comment"
-          >
-            <input type="hidden" name="taskId" value={id} />
-            <input type="hidden" name="commentId" value={c.id} />
-          </ConfirmForm>
+          <div className="flex flex-wrap items-start gap-2">
+            {c.authorId === actor.userId ? (
+              <details className="text-xs">
+                <summary className="cursor-pointer rounded-md px-2 py-1 font-medium text-primary-ink hover:bg-primary-soft">
+                  Edit<span className="sr-only"> comment by {c.authorName}</span>
+                </summary>
+                <form action={editCommentFormAction} className="mt-2 flex flex-col gap-2">
+                  <input type="hidden" name="taskId" value={id} />
+                  <input type="hidden" name="commentId" value={c.id} />
+                  <textarea name="body" required rows={2} maxLength={4000} defaultValue={c.body} className={`${inputClass} min-w-[16rem] text-xs`} />
+                  <div>
+                    <button type="submit" className={buttonClass("secondary", compact)}>Save comment</button>
+                  </div>
+                </form>
+              </details>
+            ) : null}
+            <ConfirmForm
+              action={deleteCommentAction}
+              triggerClassName={compact}
+              label={
+                <>
+                  Delete<span className="sr-only"> comment by {c.authorName}</span>
+                </>
+              }
+              title="Delete this comment?"
+              description="The comment is removed for everyone. This cannot be undone."
+              confirmLabel="Delete comment"
+            >
+              <input type="hidden" name="taskId" value={id} />
+              <input type="hidden" name="commentId" value={c.id} />
+            </ConfirmForm>
+          </div>
         ) : undefined,
     })),
     ...toTimeline(history, names).map<ChatterEntry>((h) => ({ id: `h-${h.id}`, author: h.actor, at: h.at, kind: "change", body: h.text })),

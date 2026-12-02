@@ -18,13 +18,18 @@ export default async function NewProjectPage() {
       ])
     : [{ rows: [] }, []];
   const owners = allowed && can(actor, "employees.read") ? (await listEmployees(actor, { pageSize: 100, status: "Active" }).catch(() => ({ rows: [] }))).rows.map((e) => ({ id: e.id, name: e.fullName })) : [];
+  const ownerIds = new Set(owners.map((o) => o.id));
+  const defaultOwnerId =
+    actor.employeeId && (ownerIds.size === 0 || ownerIds.has(actor.employeeId))
+      ? actor.employeeId
+      : (owners[0]?.id ?? "");
 
   return (
     <div className="flex flex-col gap-4">
-      <ControlPanel crumbs={[{ label: "Projects", href: "/projects" }, { label: "New project" }]} description={<>Add the details, attach reference documents, then choose the team that will do the work.</>} />
+      <ControlPanel crumbs={[{ label: "Projects", href: "/projects" }, { label: "New project" }]} description={<>Add the details, attach reference documents, and optionally assign a team.</>} />
       <div data-sheet className={`${sheetClass} max-w-[800px] flex flex-col gap-5`}>
       {allowed ? (
-        <NewProjectForm clients={clients.rows.map((c) => ({ id: c.id, name: c.name }))} teams={teams} owners={owners} defaultOwnerId={actor.employeeId ?? ""} />
+        <NewProjectForm clients={clients.rows.map((c) => ({ id: c.id, name: c.name }))} teams={teams} owners={owners} defaultOwnerId={defaultOwnerId} hasActorEmployee={Boolean(actor.employeeId)} />
       ) : (
         <div role="alert" className="rounded-lg bg-warning-soft px-5 py-4 font-medium text-warning">
           Only admins can create projects and upload documents. Ask an admin to set this project up.

@@ -20,6 +20,7 @@ import {
   importReconciliationCsvAction,
   matchReconciliationLineAction,
   startReconciliationAction,
+  updateAccountMetadataAction,
 } from "../actions";
 
 export const metadata = { title: "Account Detail & Reconciliation · Finance" };
@@ -73,6 +74,52 @@ export default async function AccountDetailPage({
           <div className="mt-1 text-xl font-semibold tabular-nums text-danger">{money(account.currency, account.outflowTotal)}</div>
         </div>
       </section>
+
+      {can(actor, "finance.accounts.manage") ? (
+        <details className={cn(cardClass, "flex flex-col gap-3")}>
+          <summary className="cursor-pointer text-sm font-semibold text-foreground">Edit account details</summary>
+          <FinanceActionForm action={updateAccountMetadataAction} submitLabel="Save account" successMessage="Account details updated." className="mt-3 flex flex-col gap-3">
+            <input type="hidden" name="accountId" value={account.id} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Account name *
+                <input name="name" required defaultValue={account.name} className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Account code
+                <input name="code" defaultValue={account.code ?? ""} className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Type
+                <select name="type" defaultValue={account.type} className={inputClass}>
+                  <option value="bank">Bank account</option>
+                  <option value="upi_wallet">UPI / Wallet</option>
+                  <option value="cash">Cash</option>
+                  <option value="petty_cash">Petty cash</option>
+                  <option value="credit_card">Credit card</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Bank / Institution
+                <input name="institutionName" defaultValue={account.institutionName ?? ""} className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                Last 4 digits
+                <input name="accountNumberLast4" maxLength={4} defaultValue={account.accountNumberLast4 ?? ""} className={inputClass} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                UPI ID
+                <input name="upiId" defaultValue={account.upiId ?? ""} className={inputClass} />
+              </label>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" name="isDefault" defaultChecked={account.isDefault} />
+              Default company account
+            </label>
+          </FinanceActionForm>
+        </details>
+      ) : null}
 
       {canRecon ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

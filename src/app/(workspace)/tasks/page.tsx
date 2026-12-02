@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
+import { AutoForm } from "@/components/ui/auto-form";
 import { AutoSubmitSelect } from "@/components/ui/auto-submit-select";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { Icon } from "@/components/ui/icons";
@@ -182,7 +183,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                 <Icon name="chevronDown" size={14} className="transition-transform group-open:rotate-180" />
               </summary>
               <div className="absolute right-0 z-20 mt-1.5 w-[min(560px,92vw)] rounded-xl border border-border bg-surface p-4 shadow-[var(--elev-3)]">
-                <form method="get" aria-label="Task filters" className="grid gap-3 sm:grid-cols-2">
+                <AutoForm debounceInputs label="Task filters" className="grid gap-3 sm:grid-cols-2">
                   {(["show", "layout", "month", "q"] as const)
                     .filter((k) => sp[k])
                     .map((k) => (
@@ -252,7 +253,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     </>
                   ) : null}
                   <div className="flex items-end gap-2 sm:col-span-2">
-                    <button type="submit" className={buttonClass("primary", "min-h-9")}>
+                    <button type="submit" className="sr-only">
                       Apply filters
                     </button>
                     {filtersActive ? (
@@ -261,7 +262,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                       </Link>
                     ) : null}
                   </div>
-                </form>
+                </AutoForm>
               </div>
             </details>
           </>
