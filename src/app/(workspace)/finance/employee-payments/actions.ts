@@ -38,6 +38,7 @@ export async function createEmployeePaymentAction(
     });
     revalidatePath("/finance");
     revalidatePath("/finance/employee-payments");
+    revalidatePath(`/employees/${text(formData, "employeeId")}`);
     return { ok: true, data: { id: created.id } };
   } catch (error) {
     return financeActionFailure(error);

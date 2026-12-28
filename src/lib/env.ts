@@ -19,7 +19,7 @@ const schema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Automora <no-reply@automora.local>"),
-  SMTP_URL: z.string().default("smtp://localhost:1025"),
+  SMTP_URL: z.url().refine((v) => v.startsWith("smtp://") || v.startsWith("smtps://"), "Use smtp:// or smtps://").default("smtp://localhost:1025"),
   CRON_SECRET: z.string().default(""),
   SEED_ADMIN_EMAIL: z.string().email().optional(),
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),

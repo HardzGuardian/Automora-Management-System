@@ -5,7 +5,7 @@ import { employees, taskActivityLogs, taskAssignees, tasks } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { DomainError } from "@/lib/errors";
 import { taskScope } from "@/lib/permissions";
-import { redact } from "@/modules/audit";
+import { audit, redact } from "@/modules/audit";
 import { toTaskDTO, type TaskAssigneeDTO, type TaskDTO } from "./dto";
 
 type Reader = Pick<Tx, "select">;
@@ -52,6 +52,14 @@ export async function logTaskActivity(
     createdAt: sql`clock_timestamp()`,
     oldValue: oldValue === undefined ? null : redact(oldValue),
     newValue: newValue === undefined ? null : redact(newValue),
+  });
+  await audit.record(tx, {
+    actor,
+    entity: "task",
+    entityId: taskId,
+    action: `task.${action}`,
+    before: oldValue,
+    after: newValue,
   });
 }
 

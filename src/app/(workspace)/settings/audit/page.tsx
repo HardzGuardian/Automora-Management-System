@@ -16,10 +16,8 @@ const PAGE_SIZE = 25;
 
 type SP = { entity?: string; action?: string; from?: string; to?: string; page?: string };
 
-function summarize(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  const text = typeof v === "string" ? v : JSON.stringify(v);
-  return text.length > 220 ? `${text.slice(0, 217)}…` : text;
+function details(v: unknown): string {
+  return typeof v === "string" ? v : JSON.stringify(v, null, 2);
 }
 
 export default async function AuditLogPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -94,8 +92,8 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
                     </span>
                   </td>
                   <td className="px-3 py-2 text-xs text-body">
-                    {r.before ? <div><span className="text-muted">Before:</span> <span className="break-words">{summarize(r.before)}</span></div> : null}
-                    {r.after ? <div><span className="text-muted">After:</span> <span className="break-words">{summarize(r.after)}</span></div> : null}
+                    {r.before ? <details><summary className="cursor-pointer font-medium">Before</summary><pre className="max-w-[32rem] overflow-auto whitespace-pre-wrap break-all">{details(r.before)}</pre></details> : null}
+                    {r.after ? <details><summary className="cursor-pointer font-medium">After</summary><pre className="max-w-[32rem] overflow-auto whitespace-pre-wrap break-all">{details(r.after)}</pre></details> : null}
                     {!r.before && !r.after ? <span className="text-muted">—</span> : null}
                   </td>
                 </tr>

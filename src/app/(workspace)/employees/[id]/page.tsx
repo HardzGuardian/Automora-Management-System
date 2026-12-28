@@ -31,13 +31,16 @@ import {
 } from "@/modules/employees";
 import { listRoles } from "@/modules/auth";
 import { departmentNamesForEmployees } from "@/modules/teams";
-import { listEmployeePaymentRecords, listOpenSalaryAdvances, listPartnerClaims } from "@/modules/finance";
+import { listEmployeePaymentRecords, listOpenSalaryAdvances, listPartnerClaims, summarizeEmployeePayments } from "@/modules/finance";
 import { deactivateAction, reactivateAction, suspendAction } from "../actions";
 import { ProfilePhotoCard } from "../_components/profile-photo-card";
 import { ActivityPanel, ProjectsPanel } from "./_components/work-panels";
 import { listPendingInvitations } from "@/modules/auth";
 import { PendingInvitations } from "../../settings/users/pending-invitations";
 import { InviteForm } from "./invite-form";
+import { FinanceActionForm } from "../../finance/_components/finance-action-form";
+import { createEmployeePaymentAction } from "../../finance/employee-payments/actions";
+import { inputClass } from "@/components/ui/styles";
 
 type Tab = TaskTab | "overview" | "projects" | "activity";
 const TABS: { key: Tab; label: string }[] = [
@@ -101,6 +104,8 @@ export default async function EmployeeDetailPage({
     canSeeEmployeePay ? listOpenSalaryAdvances(actor, id).catch(() => []) : Promise.resolve([]),
     canSeePartnerClaims ? listPartnerClaims(actor, id).catch(() => []) : Promise.resolve([]),
   ]);
+  const paymentAnalytics = canSeeEmployeePay ? summarizeEmployeePayments(empPayRecords) : [];
+  const isIntern = employee.employmentType === "Internship";
   const today = todayInTz(actor.timezone);
   const active = employee.employmentStatus === "Active";
   const canDeactivate = can(actor, "employees.deactivate");
@@ -181,7 +186,7 @@ export default async function EmployeeDetailPage({
       <SheetTitle
         code={employee.employeeCode}
         title={employee.fullName}
-        badges={employee.designation ? <span className="text-base text-muted">{employee.designation}</span> : null}
+        badges={<span className="text-base text-muted">{isIntern ? "Internship" : "Employee"}{employee.designation ? ` · ${employee.designation}` : ""}</span>}
         smart={
           workload ? (
             <SmartButtons
@@ -201,8 +206,13 @@ export default async function EmployeeDetailPage({
             { label: "Work email", value: <a href={`mailto:${employee.workEmail}`} className={linkClass}>{employee.workEmail}</a> },
             { label: "Phone", value: employee.phone },
             { label: "Designation", value: employee.designation },
+            { label: "Employment type", value: employee.employmentType },
             { label: "Department", value: department },
-            { label: "Joined", value: employee.joiningDate },
+            { label: isIntern ? "Internship start" : "Joined", value: employee.joiningDate },
+            ...(isIntern ? [
+              { label: "Internship end", value: employee.internshipEndDate },
+              { label: "Mentor", value: employee.internshipMentor },
+            ] : []),
             { label: "Sign-in", value: employee.hasAccount ? "Has an account" : "No account yet" },
             { label: "Status", value: <StatusBadge status={employee.employmentStatus} /> },
             { label: "Added", value: formatDateTime(employee.createdAt, actor.timezone) },
@@ -318,9 +328,28 @@ export default async function EmployeeDetailPage({
 
           {canSeeEmployeePay ? (
             <SectionCard
-              title="Compensation & advances (Confidential)"
-              action={<Link href="/finance/employee-payments" className={linkClass}>Open payroll register →</Link>}
+              title={isIntern ? "Stipend and payments (Confidential)" : "Salary and payments (Confidential)"}
+              action={<Link href={`/finance/employee-payments?employee=${id}`} className={linkClass}>Manage payments →</Link>}
             >
+              {paymentAnalytics.length > 0 ? <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {paymentAnalytics.map((a) => <div key={a.currency} className="rounded-md border border-border bg-background p-3 text-sm">
+                  <h3 className="mb-2 mt-0 font-semibold">{a.currency} {isIntern ? "Stipend" : "Salary"}</h3>
+                  <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1"><dt className="text-muted">Scheduled</dt><dd className="m-0 text-right tabular-nums">{a.salaryScheduled}</dd><dt className="text-muted">Paid</dt><dd className="m-0 text-right font-semibold tabular-nums text-success">{a.salaryPaid}</dd><dt className="text-muted">Not paid</dt><dd className="m-0 text-right font-semibold tabular-nums text-warning">{a.salaryUnpaid}</dd><dt className="text-muted">Other paid</dt><dd className="m-0 text-right tabular-nums">{a.otherPaid}</dd><dt className="text-muted">Other not paid</dt><dd className="m-0 text-right tabular-nums">{a.otherUnpaid}</dd></dl>
+                  <p className="mb-0 mt-2 text-xs text-muted">{a.salaryUnpaidRecords} of {a.salaryRecords} {isIntern ? "stipend" : "salary"} records have a balance.</p>
+                </div>)}
+              </div> : null}
+              {can(actor, "finance.employee_payments.manage") ? (
+                <FinanceActionForm action={createEmployeePaymentAction} submitLabel="Create salary or payment record" successMessage="Payment record created." className="mb-4 flex flex-col gap-3 rounded-md border border-border p-3">
+                  <input type="hidden" name="employeeId" value={id} />
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="flex flex-col gap-1 text-xs font-medium">Payment type<select name="paymentType" defaultValue={isIntern ? "internship_stipend" : "monthly_salary"} className={inputClass}>{isIntern ? <option value="internship_stipend">Internship stipend</option> : <option value="monthly_salary">Monthly salary</option>}<option value="salary_advance">Salary advance</option><option value="bonus">Bonus</option><option value="incentive">Incentive</option><option value="reimbursement">Reimbursement</option><option value="allowance">Allowance</option></select></label>
+                    <label className="flex flex-col gap-1 text-xs font-medium">Gross amount<input name="grossAmount" required inputMode="decimal" className={inputClass} /></label>
+                    <label className="flex flex-col gap-1 text-xs font-medium">Deductions<input name="deductionAmount" defaultValue="0" inputMode="decimal" className={inputClass} /></label>
+                    <label className="flex flex-col gap-1 text-xs font-medium">Pay period start<input name="payPeriodStart" type="date" className={inputClass} /></label>
+                    <label className="flex flex-col gap-1 text-xs font-medium">Pay period end<input name="payPeriodEnd" type="date" className={inputClass} /></label>
+                  </div>
+                </FinanceActionForm>
+              ) : null}
               {empAdvances.length > 0 ? (
                 <p className="mb-3 mt-0 text-xs text-muted">
                   Open salary advance balance: {empAdvances.map((a) => `${a.paymentCode} (${a.remainingBalance})`).join(", ")}

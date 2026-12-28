@@ -1,4 +1,5 @@
 export { archiveTask, createTask, getTask, logActualHours, unarchiveTask, updateTask } from "./service";
+export { logTaskActivity } from "./core";
 export { assignTask, reassignTask, setTaskAssignee, unassignTask } from "./assignees";
 export { changeTaskStatus } from "./status";
 export { rowControls } from "./controls";

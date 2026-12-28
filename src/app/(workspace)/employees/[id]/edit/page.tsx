@@ -35,7 +35,7 @@ export default async function EditEmployeePage({ params }: { params: Promise<{ i
     <div className="flex flex-col gap-4">
       <ControlPanel crumbs={[{ label: e.fullName, href: `/employees/${id}` }, { label: "Edit employee" }]} description={<>{e.employeeCode}. Teams are changed from the Team tab.</>} />
       <div data-sheet className={`${sheetClass} max-w-[720px] flex flex-col gap-5`}>
-      <EditEmployeeForm id={id} fullName={e.fullName} workEmail={e.workEmail} phone={e.phone} designation={e.designation} department={e.department} joiningDate={e.joiningDate} />
+      <EditEmployeeForm id={id} fullName={e.fullName} workEmail={e.workEmail} phone={e.phone} designation={e.designation} department={e.department} joiningDate={e.joiningDate} employmentType={e.employmentType} internshipEndDate={e.internshipEndDate} internshipMentor={e.internshipMentor} />
       {showStatus ? (
         <section aria-label="Account status" className="flex flex-col gap-3 border-t border-border pt-4">
           <div className="flex items-center gap-2">

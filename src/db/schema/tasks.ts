@@ -123,6 +123,7 @@ export const taskAttachments = pgTable(
     taskId: uuid("task_id").notNull(),
     fileId: uuid("file_id").notNull(),
     createdAt: createdAt(),
+    deletedAt: tz("deleted_at"),
   },
   (t) => [
     foreignKey({ columns: [t.taskId, t.companyId], foreignColumns: [tasks.id, tasks.companyId] }),

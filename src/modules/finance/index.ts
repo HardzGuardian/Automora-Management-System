@@ -126,6 +126,7 @@ export {
   getEmployeeCompensationSummary,
   type EmployeePaymentRecordDTO,
 } from "./employee-payments/service";
+export { summarizeEmployeePayments, type EmployeePaymentAnalytics } from "./employee-payments/analytics";
 export {
   listRefunds,
   recordClientRefund,

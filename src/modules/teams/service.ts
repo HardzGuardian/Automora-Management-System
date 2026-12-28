@@ -111,6 +111,16 @@ export async function archiveDepartment(actor: Actor, id: string): Promise<void>
   });
 }
 
+export async function restoreDepartment(actor: Actor, id: string): Promise<void> {
+  requirePermission(actor, "teams.manage");
+  await withTransaction(async (tx) => {
+    const [row] = await tx.select().from(departments).where(and(eq(departments.id, id), eq(departments.companyId, actor.companyId)));
+    if (!row || !row.archivedAt) throw new DomainError("NOT_FOUND", "Archived department not found");
+    await tx.update(departments).set({ archivedAt: null }).where(eq(departments.id, id));
+    await audit.record(tx, { actor, entity: "department", entityId: id, action: "department.restored", before: { name: row.name } });
+  });
+}
+
 // ---------- teams ----------
 
 export async function createTeam(actor: Actor, input: z.input<typeof teamSchema>): Promise<{ id: string }> {
@@ -162,6 +172,22 @@ export async function archiveTeam(actor: Actor, id: string): Promise<void> {
     const results = await syncTeamTasks(tx, actor, id);
     await syncTeamProjects(tx, actor, id);
     await audit.record(tx, { actor, entity: "team", entityId: id, action: "team.archived", before: { name: team.name } });
+    return results;
+  });
+  await notifyTeamSync(synced);
+}
+
+export async function restoreTeam(actor: Actor, id: string): Promise<void> {
+  requirePermission(actor, "teams.manage");
+  const synced = await withTransaction(async (tx) => {
+    const { team } = await loadTeam(tx, actor, id);
+    if (!team.archivedAt) throw new DomainError("CONFLICT", "Team is not archived");
+    const [department] = await tx.select({ archivedAt: departments.archivedAt }).from(departments).where(eq(departments.id, team.departmentId));
+    if (department?.archivedAt) throw new DomainError("CONFLICT", "Restore the department first");
+    await tx.update(teams).set({ archivedAt: null }).where(eq(teams.id, id));
+    const results = await syncTeamTasks(tx, actor, id);
+    await syncTeamProjects(tx, actor, id);
+    await audit.record(tx, { actor, entity: "team", entityId: id, action: "team.restored", after: { name: team.name } });
     return results;
   });
   await notifyTeamSync(synced);

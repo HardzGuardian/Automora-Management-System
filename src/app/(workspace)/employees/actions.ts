@@ -27,6 +27,9 @@ export async function createEmployeeAction(_prev: EmployeeFormState, formData: F
       designation: raw.designation ?? null,
       department: raw.department ?? null,
       joiningDate: raw.joiningDate ? raw.joiningDate : null,
+      employmentType: raw.employmentType === "Internship" ? "Internship" : "Employee",
+      internshipEndDate: raw.internshipEndDate || null,
+      internshipMentor: raw.internshipMentor || null,
     }),
   );
   if (!result.ok) return { error: result.error.message, fieldErrors: result.error.fieldErrors };
@@ -52,6 +55,9 @@ export async function updateEmployeeAction(_prev: EditEmployeeState, formData: F
       designation: raw.designation ?? null,
       department: raw.department ?? null,
       joiningDate: raw.joiningDate ? raw.joiningDate : null,
+      employmentType: raw.employmentType === "Internship" ? "Internship" : "Employee",
+      internshipEndDate: raw.internshipEndDate || null,
+      internshipMentor: raw.internshipMentor || null,
     }),
   );
   if (!result.ok) return { error: result.error.message, fieldErrors: result.error.fieldErrors };

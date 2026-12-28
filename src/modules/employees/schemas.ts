@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMPLOYMENT_STATUSES } from "@/db/schema";
+import { EMPLOYMENT_STATUSES, EMPLOYMENT_TYPES } from "@/db/schema";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const optionalText = (max: number) =>
@@ -18,10 +18,13 @@ export const createEmployeeSchema = z.object({
   designation: optionalText(100),
   department: optionalText(100),
   joiningDate: isoDate.nullable().optional(),
+  employmentType: z.enum(EMPLOYMENT_TYPES).default("Employee"),
+  internshipEndDate: isoDate.nullable().optional(),
+  internshipMentor: optionalText(120),
 });
 export type CreateEmployeeInput = z.input<typeof createEmployeeSchema>;
 
-export const updateEmployeeSchema = createEmployeeSchema.partial();
+export const updateEmployeeSchema = createEmployeeSchema.partial().extend({ employmentType: z.enum(EMPLOYMENT_TYPES).optional() });
 export type UpdateEmployeeInput = z.input<typeof updateEmployeeSchema>;
 
 export const listEmployeesSchema = z.object({

@@ -111,7 +111,7 @@ export async function listClients(
   if (f.search) {
     const p = `%${escapeLike(f.search)}%`;
     conds.push(
-      or(ilike(clients.name, p), ilike(clients.clientCode, p), ilike(clients.email, p), ilike(clients.contactPerson, p))!,
+      or(ilike(clients.name, p), ilike(clients.clientCode, p), ilike(clients.phone, p), ilike(clients.email, p), ilike(clients.contactPerson, p))!,
     );
   }
   const where = and(...conds);
@@ -163,7 +163,7 @@ export async function addClientNote(actor: Actor, clientId: string, note: string
       .insert(clientNotes)
       .values({ companyId: actor.companyId, clientId, note: text, createdBy: actor.userId })
       .returning();
-    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_added" });
+    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_added", after: { noteId: row.id, note: row.note } });
     return toNoteDTO(row);
   });
 }
@@ -173,13 +173,14 @@ export async function editClientNote(actor: Actor, clientId: string, noteId: str
   const text = noteSchema.parse(note);
   return withTransaction(async (tx) => {
     await loadClient(tx, actor, clientId);
+    const [before] = await tx.select({ note: clientNotes.note }).from(clientNotes).where(and(eq(clientNotes.id, noteId), eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId), isNull(clientNotes.deletedAt)));
     const [row] = await tx
       .update(clientNotes)
       .set({ note: text })
-      .where(and(eq(clientNotes.id, noteId), eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId)))
+      .where(and(eq(clientNotes.id, noteId), eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId), isNull(clientNotes.deletedAt)))
       .returning();
     if (!row) throw new DomainError("NOT_FOUND", "Note not found");
-    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_edited" });
+    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_edited", before: { noteId, note: before?.note }, after: { noteId, note: row.note } });
     return toNoteDTO(row);
   });
 }
@@ -189,11 +190,11 @@ export async function deleteClientNote(actor: Actor, clientId: string, noteId: s
   await withTransaction(async (tx) => {
     await loadClient(tx, actor, clientId);
     const removed = await tx
-      .delete(clientNotes)
-      .where(and(eq(clientNotes.id, noteId), eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId)))
-      .returning({ id: clientNotes.id });
+      .update(clientNotes).set({ deletedAt: new Date() })
+      .where(and(eq(clientNotes.id, noteId), eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId), isNull(clientNotes.deletedAt)))
+      .returning({ id: clientNotes.id, note: clientNotes.note });
     if (removed.length === 0) throw new DomainError("NOT_FOUND", "Note not found");
-    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_deleted" });
+    await audit.record(tx, { actor, entity: "client", entityId: clientId, action: "client.note_deleted", before: { noteId, note: removed[0].note } });
   });
 }
 
@@ -203,7 +204,7 @@ export async function listClientNotes(actor: Actor, clientId: string): Promise<C
   const rows = await db
     .select()
     .from(clientNotes)
-    .where(and(eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId)))
+    .where(and(eq(clientNotes.clientId, clientId), eq(clientNotes.companyId, actor.companyId), isNull(clientNotes.deletedAt)))
     .orderBy(desc(clientNotes.createdAt), desc(clientNotes.id));
   return rows.map(toNoteDTO);
 }

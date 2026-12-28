@@ -143,8 +143,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       <FieldGrid
         items={[
           { label: "Contact", value: client.contactPerson },
+          { label: "Phone", value: client.phone ? <a href={`tel:${client.phone}`} className={linkClass}>{client.phone}</a> : null },
           { label: "Email", value: client.email ? <a href={`mailto:${client.email}`} className={linkClass}>{client.email}</a> : null },
-          { label: "Phone", value: client.phone },
           { label: "Service", value: client.serviceType },
           { label: "Address", value: client.address ? <span className="whitespace-pre-wrap">{client.address}</span> : null },
           { label: "Created", value: formatDateTime(client.createdAt, tz) },

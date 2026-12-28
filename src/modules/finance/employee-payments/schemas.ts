@@ -8,6 +8,7 @@ import {
 
 export const employeePaymentTypeSchema = z.enum([
   "monthly_salary",
+  "internship_stipend",
   "salary_advance",
   "bonus",
   "incentive",

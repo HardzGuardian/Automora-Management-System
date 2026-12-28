@@ -78,6 +78,7 @@ export async function deliver(event: NotifyEvent): Promise<void> {
         body: event.body ?? null,
         entityType: event.entity.type,
         entityId: event.entity.id,
+        emailStatus: event.type.startsWith("task.") || event.type.startsWith("project.") ? "pending" : null,
         createdAt: sql`clock_timestamp()`,
       });
     });

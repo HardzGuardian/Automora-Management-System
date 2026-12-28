@@ -130,7 +130,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                         <span className="block font-semibold text-foreground">{e.fullName}</span>
                         <span className="mt-0.5 block truncate text-xs text-muted">{e.workEmail}</span>
                       </span>
-                      <span className="min-w-0 text-body max-md:hidden">{e.designation ?? "—"}</span>
+                      <span className="min-w-0 text-body max-md:hidden">{e.employmentType === "Internship" ? "Internship" : e.designation ?? "—"}</span>
                       <span className={w.teams.length === 0 ? "min-w-0 text-muted max-md:hidden" : "min-w-0 text-body max-md:hidden"}>{teamLine}</span>
                       <span className="whitespace-nowrap text-xs tabular-nums text-muted max-md:hidden">{w.openTasks} open</span>
                       <StatusBadge status={e.employmentStatus} />
@@ -140,6 +140,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                       <dl className="m-0 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <Fact label="Employee code">{e.employeeCode}</Fact>
                         <Fact label="Designation">{e.designation ?? "—"}</Fact>
+                        <Fact label="Employment type">{e.employmentType}</Fact>
                         <Fact label="Phone">{e.phone ?? "—"}</Fact>
                         <Fact label="Joined">{e.joiningDate ?? "—"}</Fact>
                         <Fact label="Sign-in">{e.hasAccount ? "Has an account" : "Not invited yet"}</Fact>

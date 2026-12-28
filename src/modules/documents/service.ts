@@ -62,7 +62,7 @@ export async function listDocuments(
   actor: Actor,
   input: { q?: string; projectId?: string; kind?: DocKind } = {},
 ): Promise<{ rows: DocumentDTO[]; kindCounts: Record<"All" | DocKind, number> }> {
-  const base: SQL[] = [eq(projectDocuments.companyId, actor.companyId), projectScope(actor), isNull(projects.archivedAt)];
+  const base: SQL[] = [eq(projectDocuments.companyId, actor.companyId), projectScope(actor), isNull(projects.archivedAt), isNull(projectDocuments.deletedAt)];
   if (input.q?.trim()) base.push(ilike(files.originalName, `%${escapeLike(input.q.trim())}%`));
   if (input.projectId) base.push(eq(projects.id, input.projectId));
 
@@ -93,7 +93,7 @@ export async function listProjectDocuments(actor: Actor, projectId: string): Pro
     .innerJoin(files, and(eq(files.id, projectDocuments.fileId), eq(files.companyId, projectDocuments.companyId)))
     .innerJoin(projects, and(eq(projects.id, projectDocuments.projectId), eq(projects.companyId, projectDocuments.companyId)))
     .leftJoin(user, eq(user.id, files.uploadedBy))
-    .where(and(eq(projectDocuments.projectId, projectId), eq(projectDocuments.companyId, actor.companyId)))
+    .where(and(eq(projectDocuments.projectId, projectId), eq(projectDocuments.companyId, actor.companyId), isNull(projectDocuments.deletedAt)))
     .orderBy(desc(projectDocuments.createdAt), desc(projectDocuments.id));
   return rows.map(toDTO);
 }
@@ -103,7 +103,7 @@ export async function countProjectDocuments(actor: Actor): Promise<number> {
     .select({ n: count() })
     .from(projectDocuments)
     .innerJoin(projects, and(eq(projects.id, projectDocuments.projectId), eq(projects.companyId, projectDocuments.companyId)))
-    .where(and(eq(projectDocuments.companyId, actor.companyId), projectScope(actor)));
+    .where(and(eq(projectDocuments.companyId, actor.companyId), projectScope(actor), isNull(projectDocuments.deletedAt)));
   return r.n;
 }
 
@@ -162,16 +162,15 @@ export async function addProjectDocument(
 
 export async function removeProjectDocument(actor: Actor, projectId: string, documentId: string): Promise<void> {
   requirePermission(actor, "projects.update");
-  const key = await withTransaction(async (tx) => {
+  await withTransaction(async (tx) => {
     await loadProject(tx, actor, projectId);
     const [row] = await tx
       .select({ fileId: projectDocuments.fileId, name: files.originalName })
       .from(projectDocuments)
       .innerJoin(files, and(eq(files.id, projectDocuments.fileId), eq(files.companyId, projectDocuments.companyId)))
-      .where(and(eq(projectDocuments.id, documentId), eq(projectDocuments.projectId, projectId), eq(projectDocuments.companyId, actor.companyId)));
+      .where(and(eq(projectDocuments.id, documentId), eq(projectDocuments.projectId, projectId), eq(projectDocuments.companyId, actor.companyId), isNull(projectDocuments.deletedAt)));
     if (!row) throw new DomainError("NOT_FOUND", "Document not found");
-    await tx.delete(projectDocuments).where(eq(projectDocuments.id, documentId));
-    const storageKey = await removeFileRow(tx, actor, row.fileId);
+    await tx.update(projectDocuments).set({ deletedAt: new Date() }).where(eq(projectDocuments.id, documentId));
     await audit.record(tx, {
       actor,
       entity: "project",
@@ -179,9 +178,7 @@ export async function removeProjectDocument(actor: Actor, projectId: string, doc
       action: "project.document_removed",
       before: { documentId, name: row.name },
     });
-    return storageKey;
   });
-  await purgeObjects([key]); // after commit
 }
 
 /** File access rule: whoever can see the project can download its documents. */
@@ -190,6 +187,6 @@ export const canAccessProjectDocument: FileAccessChecker = async (actor, file) =
     .select({ id: projectDocuments.id })
     .from(projectDocuments)
     .innerJoin(projects, and(eq(projects.id, projectDocuments.projectId), eq(projects.companyId, projectDocuments.companyId)))
-    .where(and(eq(projectDocuments.fileId, file.id), eq(projectDocuments.companyId, file.companyId), projectScope(actor)));
+    .where(and(eq(projectDocuments.fileId, file.id), eq(projectDocuments.companyId, file.companyId), isNull(projectDocuments.deletedAt), projectScope(actor)));
   return Boolean(hit);
 };

@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { activityLogs } from "@/db/schema";
 import { MANAGER_KEYS, workWorld } from "@/test/work";
 import { listTasks } from "./queries";
 import { archiveTask, createTask, getTask, logActualHours, unarchiveTask } from "./service";
@@ -8,6 +11,7 @@ describe("archive and restore", () => {
     const w = await workWorld([...MANAGER_KEYS]);
     const t = await createTask(w.manager, { title: "Old work" });
     await archiveTask(w.manager, t.id);
+    expect((await db.select({ action: activityLogs.action }).from(activityLogs).where(eq(activityLogs.entityId, t.id))).map((r) => r.action)).toContain("task.archived");
     expect((await listTasks(w.manager, { view: "all" })).total).toBe(0);
     expect((await listTasks(w.manager, { view: "all", archivedOnly: true })).rows.map((r) => r.title)).toEqual(["Old work"]);
 

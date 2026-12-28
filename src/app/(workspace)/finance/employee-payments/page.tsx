@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { z } from "zod";
 import { ControlPanel } from "@/components/ui/odoo";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { cardClass, inputClass } from "@/components/ui/styles";
@@ -12,6 +14,7 @@ import {
   listEmployeePaymentRecords,
   listFinancialAccounts,
   listOpenSalaryAdvances,
+  summarizeEmployeePayments,
 } from "@/modules/finance";
 import { FinanceActionForm } from "../_components/finance-action-form";
 import { FinanceSubnav } from "../_components/finance-subnav";
@@ -25,19 +28,23 @@ import {
 
 export const metadata = { title: "Employee Payments · Finance" };
 
-export default async function EmployeePaymentsPage() {
+export default async function EmployeePaymentsPage({ searchParams }: { searchParams: Promise<{ employee?: string }> }) {
   const actor = await requireActor();
   if (!can(actor, "finance.employee_payments.read")) notFound();
+  const employee = (await searchParams).employee;
+  const employeeId = employee && z.string().uuid().safeParse(employee).success ? employee : undefined;
 
   const today = todayInTz(actor.timezone);
   const [records, summary, openAdvances, employeesList, accounts] = await Promise.all([
-    listEmployeePaymentRecords(actor),
-    getEmployeeCompensationSummary(actor),
-    listOpenSalaryAdvances(actor),
+    listEmployeePaymentRecords(actor, { employeeId }),
+    getEmployeeCompensationSummary(actor, employeeId),
+    listOpenSalaryAdvances(actor, employeeId),
     listEmployees(actor, { status: "Active", pageSize: 100 }).then((r) => r.rows).catch(() => []),
     listFinancialAccounts(actor).catch(() => []),
   ]);
   const currency = accounts[0]?.currency ?? "INR";
+  const analytics = summarizeEmployeePayments(records);
+  const selectedIntern = employeesList.find((e) => e.id === employeeId)?.employmentType === "Internship";
 
   return (
     <div className="flex flex-col gap-5 min-w-0">
@@ -47,6 +54,7 @@ export default async function EmployeePaymentsPage() {
       />
 
       <FinanceSubnav actor={actor} current="employee-payments" />
+      {employeeId ? <p className="text-sm"><Link href="/finance/employee-payments" className="font-medium text-primary-ink">Show all employees</Link></p> : null}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className={cardClass}><div className="text-xs text-muted">Total net scheduled</div><div className="mt-1 text-xl font-semibold tabular-nums">{money(currency, summary.totalNet)}</div></div>
@@ -54,6 +62,14 @@ export default async function EmployeePaymentsPage() {
         <div className={cardClass}><div className="text-xs text-muted">Pending disbursement</div><div className="mt-1 text-xl font-semibold tabular-nums text-warning">{money(currency, summary.totalPending)}</div></div>
         <div className={cardClass}><div className="text-xs text-muted">Open salary advances</div><div className="mt-1 text-xl font-semibold tabular-nums text-primary-ink">{money(currency, summary.totalOpenAdvance)}</div></div>
       </section>
+      {analytics.length > 0 ? <section className={cardClass} aria-label="Salary and stipend analytics">
+        <h2 className="m-0 text-base font-semibold">Salary and stipend: paid vs not paid</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{analytics.map((a) => <div key={a.currency} className="rounded-md border border-border p-3 text-sm">
+          <p className="m-0 font-semibold">{a.currency} · {a.salaryRecords} records</p>
+          <dl className="mt-2 grid grid-cols-2 gap-1"><dt className="text-muted">Scheduled</dt><dd className="m-0 text-right tabular-nums">{a.salaryScheduled}</dd><dt className="text-muted">Paid</dt><dd className="m-0 text-right tabular-nums text-success">{a.salaryPaid}</dd><dt className="text-muted">Not paid</dt><dd className="m-0 text-right tabular-nums text-warning">{a.salaryUnpaid}</dd></dl>
+          <p className="mb-0 text-xs text-muted">{a.salaryUnpaidRecords} records still have a balance.</p>
+        </div>)}</div>
+      </section> : null}
 
       {can(actor, "finance.employee_payments.manage") && employeesList.length > 0 ? (
         <section className={cn(cardClass, "flex flex-col gap-3")}>
@@ -62,14 +78,15 @@ export default async function EmployeePaymentsPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="flex flex-col gap-1 text-xs font-medium text-muted">
                 Employee *
-                <select name="employeeId" required className={inputClass}>
+                <select name="employeeId" required defaultValue={employeeId} className={inputClass}>
                   {employeesList.map((e) => <option key={e.id} value={e.id}>{e.fullName} ({e.employeeCode})</option>)}
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-muted">
                 Payment type *
-                <select name="paymentType" defaultValue="monthly_salary" className={inputClass}>
+                <select name="paymentType" defaultValue={selectedIntern ? "internship_stipend" : "monthly_salary"} className={inputClass}>
                   <option value="monthly_salary">Monthly salary</option>
+                  <option value="internship_stipend">Internship stipend</option>
                   <option value="salary_advance">Salary advance</option>
                   <option value="bonus">Bonus</option>
                   <option value="incentive">Incentive</option>

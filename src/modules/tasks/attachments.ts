@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, withTransaction } from "@/db";
 import { files, taskAttachments, user } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
@@ -35,7 +35,7 @@ export async function listAttachments(actor: Actor, taskId: string): Promise<Att
     .from(taskAttachments)
     .innerJoin(files, and(eq(files.id, taskAttachments.fileId), eq(files.companyId, taskAttachments.companyId)))
     .leftJoin(user, eq(user.id, files.uploadedBy))
-    .where(and(eq(taskAttachments.taskId, taskId), eq(taskAttachments.companyId, actor.companyId)))
+    .where(and(eq(taskAttachments.taskId, taskId), eq(taskAttachments.companyId, actor.companyId), isNull(taskAttachments.deletedAt)))
     .orderBy(asc(taskAttachments.createdAt), asc(taskAttachments.id));
   return rows;
 }
@@ -80,25 +80,22 @@ export async function attachToTask(
 }
 
 export async function removeAttachment(actor: Actor, taskId: string, attachmentId: string): Promise<void> {
-  const key = await withTransaction(async (tx) => {
+  await withTransaction(async (tx) => {
     await loadTask(tx, actor, taskId);
     const [row] = await tx
       .select({ id: taskAttachments.id, fileId: taskAttachments.fileId, uploadedBy: files.uploadedBy, name: files.originalName })
       .from(taskAttachments)
       .innerJoin(files, and(eq(files.id, taskAttachments.fileId), eq(files.companyId, taskAttachments.companyId)))
       .where(
-        and(eq(taskAttachments.id, attachmentId), eq(taskAttachments.taskId, taskId), eq(taskAttachments.companyId, actor.companyId)),
+        and(eq(taskAttachments.id, attachmentId), eq(taskAttachments.taskId, taskId), eq(taskAttachments.companyId, actor.companyId), isNull(taskAttachments.deletedAt)),
       );
     if (!row) throw new DomainError("NOT_FOUND", "Attachment not found");
     if (row.uploadedBy !== actor.userId && !can(actor, "tasks.update")) {
       throw new DomainError("FORBIDDEN", "You cannot remove this attachment");
     }
-    await tx.delete(taskAttachments).where(eq(taskAttachments.id, attachmentId));
-    const storageKey = await removeFileRow(tx, actor, row.fileId);
+    await tx.update(taskAttachments).set({ deletedAt: new Date() }).where(eq(taskAttachments.id, attachmentId));
     await logTaskActivity(tx, actor, taskId, "attachment_removed", { attachmentId, name: row.name }, undefined);
-    return storageKey;
   });
-  await purgeObjects([key]); // after commit
 }
 
 /** File access rule for task attachments: whoever can see the task can download its files. */
@@ -106,7 +103,7 @@ export const canAccessTaskAttachment: FileAccessChecker = async (actor, file) =>
   const links = await db
     .select({ taskId: taskAttachments.taskId })
     .from(taskAttachments)
-    .where(and(eq(taskAttachments.fileId, file.id), eq(taskAttachments.companyId, file.companyId)));
+    .where(and(eq(taskAttachments.fileId, file.id), eq(taskAttachments.companyId, file.companyId), isNull(taskAttachments.deletedAt)));
   for (const l of links) {
     try {
       await loadTask(db, actor, l.taskId);

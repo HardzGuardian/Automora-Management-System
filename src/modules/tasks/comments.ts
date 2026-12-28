@@ -69,7 +69,7 @@ export async function addComment(actor: Actor, taskId: string, body: string): Pr
       .insert(taskComments)
       .values({ companyId: actor.companyId, taskId, authorId: actor.userId, body: text })
       .returning();
-    // History records that a comment exists, never its text.
+    // The comment remains in its own table; history records its ID without duplicating its text.
     await logTaskActivity(tx, actor, taskId, "comment_added", undefined, { commentId: row.id });
     return { dto: toDTO(row, await authorName(tx, actor.userId)), task };
   });

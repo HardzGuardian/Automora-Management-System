@@ -31,5 +31,11 @@ export async function sendEmail(mail: Email): Promise<SendEmailResult> {
     ...(mail.html ? { html: mail.html } : {}),
     ...(mail.attachments ? { attachments: mail.attachments } : {}),
   });
+  if (info.accepted.length === 0) throw new Error("SMTP server did not accept the recipient");
   return { messageId: info.messageId || `smtp-${Date.now()}` };
+}
+
+export async function verifySmtp(): Promise<void> {
+  const transport = nodemailer.createTransport(env.SMTP_URL);
+  await transport.verify();
 }

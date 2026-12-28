@@ -9,7 +9,7 @@ Covers D3 U-09, U-28, U-33 and acceptance AC-14 (backup and restore). Status of 
 | Database | PostgreSQL 17+ (managed service recommended). The app needs only `DATABASE_URL` |
 | File storage | `STORAGE_DRIVER=s3` + `S3_*` (any S3-compatible bucket, private). Local disk (`local`) is for development only |
 | Email | SMTP (`SMTP_URL`, `EMAIL_FROM`); sending failures never fail a request |
-| Scheduler | Any cron/scheduler calling the two endpoints in section 5 |
+| Scheduler | Any cron/scheduler calling the reminder, invoice and notification-email endpoints in section 5 |
 
 ## 2. Environment variables
 See `.env.example`. Required in production: `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ random chars), `BETTER_AUTH_URL`, `APP_URL` (both the public https URL), `CRON_SECRET` (16+ random chars; **cron endpoints are disabled while it is empty/short**), `STORAGE_DRIVER=s3` and the `S3_*` values, `SMTP_URL`, `EMAIL_FROM`. Never commit real values.
@@ -34,8 +34,11 @@ Generate secrets: `openssl rand -base64 48`.
 |---|---|---|
 | `GET /api/cron/reminders` | daily, early morning company time | task due-soon/overdue, project deadlines, invoice due/overdue |
 | `GET /api/cron/invoice-due` | optional, daily | invoice reminders only |
+| `GET /api/cron/notification-email` | every minute | sends queued task and project emails; retries SMTP failures after five minutes |
 
 Call with `Authorization: Bearer $CRON_SECRET`. Response `200` = all good, `207` = some company/section failed (listed in the body and logged) — the next run retries automatically. Running twice never duplicates notifications (stable event keys).
+
+Configure `SMTP_URL` and `EMAIL_FROM` with the production mail provider before enabling the email job. Invitation and password reset messages use the same SMTP transport. Use `pnpm mail:check recipient@your-domain.example` to verify that provider; the command requires an explicit recipient for non-local SMTP.
 
 Example: `curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://app.example.com/api/cron/reminders`
 

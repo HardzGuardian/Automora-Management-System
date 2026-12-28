@@ -44,6 +44,7 @@ export type EmployeePaymentRecordDTO = {
   employeeCode: string;
   paymentType:
     | "monthly_salary"
+    | "internship_stipend"
     | "salary_advance"
     | "bonus"
     | "incentive"
@@ -274,6 +275,9 @@ export async function createEmployeePaymentRecord(
       .from(employees)
       .where(and(eq(employees.companyId, actor.companyId), eq(employees.id, input.employeeId), isNull(employees.archivedAt)));
     if (!emp) throw new DomainError("NOT_FOUND", "Employee not found.");
+    if (input.paymentType === "internship_stipend" && emp.employmentType !== "Internship") {
+      throw new DomainError("VALIDATION", "Stipends can only be recorded for internships.");
+    }
 
     // Lock and validate referenced salary advances before creating recovery links
     if (input.recoveries && input.recoveries.length > 0) {
@@ -635,9 +639,9 @@ export async function reverseEmployeeDisbursement(actor: Actor, rawInput: Revers
   });
 }
 
-export async function getEmployeeCompensationSummary(actor: Actor) {
-  const records = await listEmployeePaymentRecords(actor);
-  const openAdvances = await listOpenSalaryAdvances(actor);
+export async function getEmployeeCompensationSummary(actor: Actor, employeeId?: string) {
+  const records = await listEmployeePaymentRecords(actor, { employeeId });
+  const openAdvances = await listOpenSalaryAdvances(actor, employeeId);
   const byType = new Map<string, { paymentType: string; totalNet: string; totalPaid: string; count: number }>();
 
   let totalNet = "0.00";

@@ -19,6 +19,12 @@ import {
 
 const EMAIL_TAKEN = "An employee with this work email already exists";
 
+function validateInternship(data: { employmentType: string; joiningDate: string | null; internshipEndDate: string | null }) {
+  if (data.employmentType !== "Internship") return;
+  if (!data.joiningDate || !data.internshipEndDate) throw new DomainError("VALIDATION", "Internship start and end dates are required");
+  if (data.internshipEndDate < data.joiningDate) throw new DomainError("VALIDATION", "Internship end date must be after the start date");
+}
+
 function isUniqueViolation(e: unknown): boolean {
   const cause = (e as { cause?: { code?: string } })?.cause;
   return (e as { code?: string })?.code === "23505" || cause?.code === "23505";
@@ -44,6 +50,7 @@ export async function loadEmployee(tx: Pick<Tx, "select">, actor: Actor, id: str
 export async function createEmployee(actor: Actor, input: CreateEmployeeInput): Promise<EmployeeDTO> {
   requirePermission(actor, "employees.create");
   const data = createEmployeeSchema.parse(input);
+  validateInternship({ employmentType: data.employmentType, joiningDate: data.joiningDate ?? null, internshipEndDate: data.internshipEndDate ?? null });
   try {
     return await withTransaction(async (tx) => {
       await assertEmailFree(tx, actor.companyId, data.workEmail);
@@ -58,6 +65,9 @@ export async function createEmployee(actor: Actor, input: CreateEmployeeInput): 
           designation: data.designation ?? null,
           department: data.department ?? null,
           joiningDate: data.joiningDate ?? null,
+          employmentType: data.employmentType,
+          internshipEndDate: data.employmentType === "Internship" ? data.internshipEndDate ?? null : null,
+          internshipMentor: data.employmentType === "Internship" ? data.internshipMentor ?? null : null,
         })
         .returning();
       const dto = toEmployeeDTO(row);
@@ -76,10 +86,12 @@ export async function updateEmployee(actor: Actor, id: string, input: UpdateEmpl
   try {
     return await withTransaction(async (tx) => {
       const before = await loadEmployee(tx, actor, id);
+      const employmentType = patch.employmentType ?? before.employmentType;
+      validateInternship({ employmentType, joiningDate: patch.joiningDate === undefined ? before.joiningDate : patch.joiningDate, internshipEndDate: patch.internshipEndDate === undefined ? before.internshipEndDate : patch.internshipEndDate });
       if (patch.workEmail) await assertEmailFree(tx, actor.companyId, patch.workEmail, id);
       const [row] = await tx
         .update(employees)
-        .set(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)))
+        .set({ ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), ...(employmentType === "Employee" ? { internshipEndDate: null, internshipMentor: null } : {}) })
         .where(and(eq(employees.id, id), eq(employees.companyId, actor.companyId)))
         .returning();
       const dto = toEmployeeDTO(row);

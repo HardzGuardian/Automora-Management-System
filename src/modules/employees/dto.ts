@@ -9,6 +9,9 @@ export type EmployeeDTO = {
   designation: string | null;
   department: string | null;
   joiningDate: string | null;
+  employmentType: "Employee" | "Internship";
+  internshipEndDate: string | null;
+  internshipMentor: string | null;
   profileImageFileId: string | null;
   employmentStatus: string;
   hasAccount: boolean;
@@ -25,6 +28,9 @@ export function toEmployeeDTO(row: typeof employees.$inferSelect): EmployeeDTO {
     designation: row.designation,
     department: row.department,
     joiningDate: row.joiningDate,
+    employmentType: row.employmentType as "Employee" | "Internship",
+    internshipEndDate: row.internshipEndDate,
+    internshipMentor: row.internshipMentor,
     profileImageFileId: row.profileImageFileId,
     employmentStatus: row.employmentStatus,
     hasAccount: row.userId !== null,

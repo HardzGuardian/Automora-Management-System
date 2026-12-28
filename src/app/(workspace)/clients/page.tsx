@@ -80,7 +80,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                       </span>
                       <span className="min-w-0 flex-[1_1_220px]">
                         <span className="block font-semibold text-foreground">{c.name}</span>
-                        <span className="mt-0.5 block text-xs text-muted">{c.email ?? c.contactPerson ?? "No contact yet"}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{c.phone ?? c.contactPerson ?? "No contact yet"}</span>
                       </span>
                       <span className="flex-[0_1_140px] text-[13px] text-body">
                         {list.length} {list.length === 1 ? "project" : "projects"}

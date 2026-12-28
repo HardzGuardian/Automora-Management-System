@@ -61,6 +61,7 @@ export const partnerClaimStatusEnum = pgEnum("partner_claim_status", [
 ]);
 export const employeePaymentTypeEnum = pgEnum("employee_payment_type", [
   "monthly_salary",
+  "internship_stipend",
   "salary_advance",
   "bonus",
   "incentive",

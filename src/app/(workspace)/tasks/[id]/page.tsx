@@ -104,7 +104,7 @@ export default async function TaskDetailPage({ params, searchParams }: { params:
                 </>
               }
               title="Delete this comment?"
-              description="The comment is removed for everyone. This cannot be undone."
+              description="The comment is removed from the task. An administrator can restore it from the recycle bin."
               confirmLabel="Delete comment"
             >
               <input type="hidden" name="taskId" value={id} />
@@ -288,7 +288,7 @@ export default async function TaskDetailPage({ params, searchParams }: { params:
         ) : null}
       </SectionCard>
 
-      <SectionCard title="Attachments" count={attachments.length} className="mt-6">
+      <SectionCard title="Documents and attachments" count={attachments.length} className="mt-6">
         {attachments.length === 0 ? (
           <p className="text-sm text-muted">No files attached.</p>
         ) : (

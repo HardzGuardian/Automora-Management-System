@@ -45,6 +45,16 @@ describe("createEmployee", () => {
     await expect(createEmployee(h.actor, input({ joiningDate: "15/01/2026" }))).rejects.toThrow();
   });
 
+  it("stores internship dates and mentor, and validates its term", async () => {
+    const h = await hr();
+    await expect(createEmployee(h.actor, input({ employmentType: "Internship", joiningDate: "2026-06-01" }))).rejects.toMatchObject({ code: "VALIDATION" });
+    const intern = await createEmployee(h.actor, input({ employmentType: "Internship", joiningDate: "2026-06-01", internshipEndDate: "2026-08-31", internshipMentor: "Mira Shah" }));
+    expect(intern).toMatchObject({ employmentType: "Internship", internshipEndDate: "2026-08-31", internshipMentor: "Mira Shah" });
+    await expect(updateEmployee(h.actor, intern.id, { internshipEndDate: "2026-05-31" })).rejects.toMatchObject({ code: "VALIDATION" });
+    const employee = await updateEmployee(h.actor, intern.id, { employmentType: "Employee" });
+    expect(employee).toMatchObject({ employmentType: "Employee", internshipEndDate: null, internshipMentor: null });
+  });
+
   it("gives 15 concurrent creations 15 distinct codes", async () => {
     const h = await hr();
     const all = await Promise.all(Array.from({ length: 15 }, () => createEmployee(h.actor, input())));

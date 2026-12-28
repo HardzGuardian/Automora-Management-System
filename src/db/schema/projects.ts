@@ -136,6 +136,7 @@ export const projectDocuments = pgTable(
     projectId: uuid("project_id").notNull(),
     fileId: uuid("file_id").notNull(),
     createdAt: createdAt(),
+    deletedAt: tz("deleted_at"),
   },
   (t) => [
     foreignKey({ columns: [t.projectId, t.companyId], foreignColumns: [projects.id, projects.companyId] }),

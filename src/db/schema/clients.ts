@@ -41,6 +41,7 @@ export const clientNotes = pgTable(
     note: text("note").notNull(),
     createdBy: text("created_by").references(() => user.id),
     createdAt: createdAt(),
+    deletedAt: tz("deleted_at"),
   },
   (t) => [
     foreignKey({

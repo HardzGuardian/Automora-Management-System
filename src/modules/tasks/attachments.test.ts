@@ -84,7 +84,7 @@ describe("download access (AC-02 files half)", () => {
 });
 
 describe("removeAttachment", () => {
-  it("lets the uploader or a manager remove it, deleting the file and the object", async () => {
+  it("lets the uploader or a manager remove it from view while retaining it for the recycle bin", async () => {
     const s = await setup();
     const mine = await attachToTask(s.a.actor, s.t.id, upload);
     const theirs = await attachToTask(s.b.actor, s.t.id, upload);
@@ -92,7 +92,8 @@ describe("removeAttachment", () => {
     await removeAttachment(s.a.actor, s.t.id, mine.id);
     await removeAttachment(s.w.manager, s.t.id, theirs.id);
     expect(await listAttachments(s.w.manager, s.t.id)).toEqual([]);
-    await expect(readFile(s.w.manager, mine.fileId, [async () => true])).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(readFile(s.w.manager, mine.fileId, [canAccessTaskAttachment])).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await readFile(s.w.manager, mine.fileId, [async () => true])).name).toBe("spec.pdf");
     const logs = await db.select().from(taskActivityLogs).where(eq(taskActivityLogs.taskId, s.t.id));
     expect(logs.filter((l) => l.action === "attachment_removed")).toHaveLength(2);
   });

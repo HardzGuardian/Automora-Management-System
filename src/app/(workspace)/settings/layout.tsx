@@ -20,6 +20,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
     settings && { href: "/settings/numbering", label: "Numbering" },
     settings && { href: "/settings/preferences", label: "Preferences" },
     security && { href: "/settings/audit", label: "Audit log" },
+    actor.roles.includes("Super Admin") && { href: "/settings/recycle-bin", label: "Recycle bin" },
     security && { href: "/settings/security", label: "Security" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (

@@ -2,6 +2,8 @@ export {
   addTeamMember,
   archiveDepartment,
   archiveTeam,
+  restoreDepartment,
+  restoreTeam,
   createDepartment,
   createTeam,
   departmentNamesForEmployees,

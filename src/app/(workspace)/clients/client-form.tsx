@@ -13,11 +13,10 @@ import { createClientAction, updateClientAction, type ClientFormState } from "./
 const initial: ClientFormState = {};
 const MAIN = [
   { name: "name", label: "Client name", required: true },
-  { name: "email", label: "Email", type: "email" },
+  { name: "phone", label: "Phone", type: "tel", required: true },
 ] as const;
 const MORE = [
   { name: "contactPerson", label: "Contact person" },
-  { name: "phone", label: "Phone" },
   { name: "address", label: "Address" },
   { name: "serviceType", label: "Service type", hint: "For example: web design, bookkeeping, support retainer." },
 ] as const;
