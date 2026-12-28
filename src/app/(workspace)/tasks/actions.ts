@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireActor } from "@/lib/auth/require-actor";
 import { toActionResult } from "@/lib/errors";
 import { DomainError } from "@/lib/errors";
-import { archiveTask, assignTask, bulkArchive, bulkAssign, bulkChangeStatus, changeTaskStatus, createTask, logActualHours, setTaskAssignee, unarchiveTask, unassignTask, updateTask } from "@/modules/tasks";
+import { attachToTask, archiveTask, assignTask, bulkArchive, bulkAssign, bulkChangeStatus, changeTaskStatus, createTask, logActualHours, setTaskAssignee, unarchiveTask, unassignTask, updateTask } from "@/modules/tasks";
 import { flashed, setFlash } from "@/lib/flash";
 
 export type TaskFormState = { error?: string; fieldErrors?: Record<string, string[]>; saved?: boolean };
@@ -106,6 +106,15 @@ export async function createTaskAction(_prev: CreateTaskState, fd: FormData): Pr
   revalidatePath("/tasks");
   revalidatePath("/my-tasks");
   revalidatePath("/dashboard");
+  const file = fd.get("file");
+  if (file instanceof File && file.size) {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const upload = await toActionResult(() => attachToTask(actor, r.data.id, { name: file.name, mime: file.type, bytes }));
+    if (!upload.ok) {
+      const warning = "Task created, but the document could not be attached. " + upload.error.message;
+      redirect(`/tasks/${r.data.id}?error=${encodeURIComponent(warning)}`);
+    }
+  }
   redirect(`/tasks/${r.data.id}`);
 }
 

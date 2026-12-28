@@ -142,13 +142,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               const tasks = tasksByProject.get(r.id) ?? [];
               return (
                 <li key={r.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
-                  <details open={i === 0 || chosen ? true : undefined} className="group">
-                    <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto_auto_auto] items-center gap-x-4 gap-y-1 px-5 py-4 max-md:grid-cols-[auto_minmax(0,1fr)_auto]">
+                  <div className="relative min-w-0 flex-1">
+                    <div className="relative grid grid-cols-[auto_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto_auto_auto] items-center gap-x-4 gap-y-1 pl-5 py-4 max-md:grid-cols-[auto_minmax(0,1fr)_auto] pr-12 hover:bg-primary-soft">
                       <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-xl bg-[var(--tone-blue-soft)] text-[var(--tone-blue)]">
                         <Icon name="projects" size={19} />
                       </span>
                       <span className="min-w-0">
-                        <span className="font-semibold text-foreground">{r.name}</span>
+                        <span className="font-semibold text-foreground"><Link href={`/projects/${r.id}`} className="after:absolute after:inset-0 hover:underline">{r.name}</Link></span>
                         {r.clientName ? <span className="mt-0.5 block text-xs text-muted">{r.clientName}</span> : null}
                       </span>
                       <span className="min-w-0 max-md:hidden">
@@ -169,7 +169,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       </span>
                       <span className="whitespace-nowrap tabular-nums text-body max-md:hidden">{r.dueDate ?? "—"}</span>
                       <StatusBadge status={r.status} />
-                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="mt-0.5 text-body transition-transform group-open:rotate-180" />
+                    </div>
+                    <details open={i === 0 || chosen ? true : undefined} className="group">
+                    <summary className="absolute right-0 top-3 flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-primary-soft">
+                      <span className="sr-only">Toggle preview for {r.name}</span>
+                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="mt-0.5 relative z-10 text-body transition-transform group-open:rotate-180" />
                     </summary>
 
                     <div className="border-t border-border bg-background px-5 py-4">
@@ -251,7 +255,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                         </div>
                       )}
                     </div>
-                  </details>
+                    </details>
+                  </div>
                 </li>
               );
             })}

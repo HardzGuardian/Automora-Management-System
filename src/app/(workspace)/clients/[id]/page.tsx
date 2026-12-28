@@ -90,11 +90,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           ) : (
             <ConfirmForm
               action={archiveClientAction}
-              label="Archive"
+              label="Delete"
               triggerClassName="min-h-9"
-              title={`Archive ${client.name}?`}
+              title={`Delete ${client.name}?`}
               description="The client is hidden from the default client list and cannot be chosen for new projects. Existing projects and invoices are kept. You can unarchive it later."
-              confirmLabel="Archive client"
+              confirmLabel="Delete client"
             >
               <input type="hidden" name="id" value={id} />
             </ConfirmForm>

@@ -7,6 +7,7 @@ import { requireActor } from "@/lib/auth/require-actor";
 import { createInvitation } from "@/modules/auth";
 import { toActionResult } from "@/lib/errors";
 import {
+  archiveEmployee,
   createEmployee,
   deactivateEmployee,
   reactivateEmployee,
@@ -66,14 +67,14 @@ export async function updateEmployeeAction(_prev: EditEmployeeState, formData: F
   return { saved: true };
 }
 
-async function lifecycle(formData: FormData, op: "deactivate" | "suspend" | "reactivate"): Promise<void> {
+async function lifecycle(formData: FormData, op: "archive" | "deactivate" | "suspend" | "reactivate"): Promise<void> {
   const actor = await requireActor();
   const parsedId = idSchema.safeParse(formData.get("id"));
   if (!parsedId.success) redirect("/employees");
   const id = parsedId.data;
   const reason = String(formData.get("reason") ?? "") || undefined;
   const result = await toActionResult(() =>
-    op === "deactivate"
+    op === "archive" ? archiveEmployee(actor, id) : op === "deactivate"
       ? deactivateEmployee(actor, id, { reason })
       : op === "suspend"
         ? suspendEmployee(actor, id, { reason })
@@ -83,6 +84,12 @@ async function lifecycle(formData: FormData, op: "deactivate" | "suspend" | "rea
   revalidatePath("/employees");
   // Show why it failed (e.g. "At least one active Super Admin must remain") instead of doing nothing.
   if (!result.ok) redirect(`/employees/${id}?error=${encodeURIComponent(result.error.message)}`);
+}
+
+export async function archiveEmployeeAction(fd: FormData) {
+  await lifecycle(fd, "archive");
+  revalidatePath("/settings/recycle-bin");
+  redirect("/employees");
 }
 
 export async function deactivateAction(formData: FormData): Promise<void> {

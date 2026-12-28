@@ -10,17 +10,19 @@ import { purgeObjects, removeFileRow, saveUpload, type FileAccessChecker } from 
 import { loadProject, notifyProjectMembers } from "@/modules/projects";
 
 /** The four groups the Documents screen filters by. */
-export const DOC_KINDS = ["PDF", "Docs", "Sheets", "Images"] as const;
+export const DOC_KINDS = ["PDF", "Docs", "Sheets", "PPTX", "Images"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export function docKind(mime: string): DocKind {
   if (mime === "application/pdf") return "PDF";
   if (mime.startsWith("image/")) return "Images";
   if (mime === "text/csv" || mime === "application/vnd.ms-excel" || mime.includes("spreadsheetml")) return "Sheets";
+  if (mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation") return "PPTX";
   return "Docs";
 }
 
 const KIND_MIMES: Record<DocKind, (c: SQL | undefined) => SQL | undefined> = {
+  PPTX: () => eq(files.mimeType, "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
   PDF: () => eq(files.mimeType, "application/pdf"),
   Images: () => ilike(files.mimeType, "image/%"),
   Sheets: () => inArray(files.mimeType, ["text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]),
@@ -80,7 +82,7 @@ export async function listDocuments(
     .limit(200);
 
   const all = await from().where(and(...base)).limit(1000);
-  const kindCounts = { All: all.length, PDF: 0, Docs: 0, Sheets: 0, Images: 0 };
+  const kindCounts = { All: all.length, PDF: 0, Docs: 0, Sheets: 0, PPTX: 0, Images: 0 };
   for (const r of all) kindCounts[docKind(r.mime)]++;
   return { rows: rows.map(toDTO), kindCounts };
 }

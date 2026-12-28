@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, withTransaction, type Tx } from "@/db";
 import { clientNotes, clients } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
@@ -106,7 +106,8 @@ export async function listClients(
   requirePermission(actor, "clients.read");
   const f = listClientsSchema.parse(input);
   const conds: SQL[] = [clientScope(actor)];
-  if (!f.includeArchived) conds.push(isNull(clients.archivedAt));
+  if (f.archivedOnly) conds.push(isNotNull(clients.archivedAt));
+  else if (!f.includeArchived) conds.push(isNull(clients.archivedAt));
   if (f.status) conds.push(eq(clients.status, f.status));
   if (f.search) {
     const p = `%${escapeLike(f.search)}%`;

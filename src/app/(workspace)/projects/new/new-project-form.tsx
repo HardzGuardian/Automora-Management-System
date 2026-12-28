@@ -12,7 +12,7 @@ export type ClientOption = { id: string; name: string };
 export type OwnerOption = { id: string; name: string };
 
 const MAX_BYTES = 10 * 1024 * 1024;
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.csv,.txt";
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.csv,.txt";
 
 const fmtSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
@@ -278,7 +278,7 @@ export function NewProjectForm({
           <span>
             <span className="block font-medium">Drop files here or choose files</span>
             <span className="block text-xs text-muted">
-              Briefs, contracts, designs. PDF, PNG, JPG, DOCX, XLSX, CSV or TXT, up to 10 MB each. Everyone on the team can open them.
+              Briefs, contracts, designs. PDF, PNG, JPG, DOCX, XLSX, PPTX, CSV or TXT, up to 10 MB each. Everyone on the team can open them.
             </span>
           </span>
           <input ref={picker} id="np-files" type="file" multiple accept={ACCEPT} className="sr-only" onChange={(e) => e.target.files && addFiles(e.target.files)} />

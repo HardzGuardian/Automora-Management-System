@@ -48,13 +48,13 @@ export function UploadForm({ taskId }: { taskId: string }) {
     <form ref={ref} action={action} className="flex w-full max-w-xl flex-col gap-3">
       <input type="hidden" name="taskId" value={taskId} />
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
-      <Field id={`file-${taskId}`} label="Add task document" hint="pdf, png, jpg, docx, xlsx, csv or txt, up to 10 MB.">
+      <Field id={`file-${taskId}`} label="Add task document" hint="pdf, png, jpg, docx, xlsx, pptx, csv or txt, up to 10 MB.">
         <input
           id={`file-${taskId}`}
           name="file"
           type="file"
           required
-          accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.csv,.txt"
+          accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.csv,.txt"
           className={inputClass}
           aria-describedby={`file-${taskId}-hint`}
         />

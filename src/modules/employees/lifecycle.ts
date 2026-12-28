@@ -49,6 +49,7 @@ async function lock(
   id: string,
   input: { reason?: string },
   target: Target,
+  archive = false,
 ): Promise<EmployeeDTO> {
   const { reason } = reasonSchema.parse(input);
   return withTransaction(async (tx) => {
@@ -56,6 +57,7 @@ async function lock(
     if (before.id === actor.employeeId || (before.userId && before.userId === actor.userId)) {
       throw new DomainError("VALIDATION", "You cannot do this to your own account");
     }
+    if (before.archivedAt || (archive && before.employmentStatus !== "Active")) throw new DomainError("CONFLICT", "Employee is no longer active");
     if (before.employmentStatus === target) {
       throw new DomainError("CONFLICT", `Employee is already ${target.toLowerCase()}`);
     }
@@ -70,19 +72,25 @@ async function lock(
       .where(and(eq(invitations.employeeId, id), eq(invitations.companyId, actor.companyId), isNull(invitations.usedAt), isNull(invitations.revokedAt)));
     const [row] = await tx
       .update(employees)
-      .set({ employmentStatus: target })
+      .set({ employmentStatus: target, ...(archive ? { archivedAt: new Date() } : {}) })
       .where(and(eq(employees.id, id), eq(employees.companyId, actor.companyId)))
       .returning();
     await audit.record(tx, {
       actor,
       entity: "employee",
       entityId: id,
-      action: target === "Inactive" ? "employee.deactivated" : "employee.suspended",
+      action: archive ? "employee.archived" : target === "Inactive" ? "employee.deactivated" : "employee.suspended",
       before: { employmentStatus: before.employmentStatus },
       after: { employmentStatus: target, reason: reason ?? null },
     });
     return toEmployeeDTO(row);
   });
+}
+
+export async function archiveEmployee(actor: Actor, id: string) {
+  requirePermission(actor, "employees.deactivate");
+  if (!actor.roles.includes("Super Admin")) throw new DomainError("FORBIDDEN", "Only Super Admins can delete employees");
+  return lock(actor, id, {}, "Inactive", true);
 }
 
 export async function deactivateEmployee(actor: Actor, id: string, input: { reason?: string }): Promise<EmployeeDTO> {
@@ -99,6 +107,7 @@ export async function reactivateEmployee(actor: Actor, id: string): Promise<Empl
   requirePermission(actor, "employees.deactivate");
   return withTransaction(async (tx) => {
     const before = await loadEmployee(tx, actor, id);
+    if (before.archivedAt) throw new DomainError("CONFLICT", "Restore this employee from the recycle bin first");
     if (before.employmentStatus === "Suspended") requirePermission(actor, "users.suspend");
     if (before.employmentStatus === "Active") throw new DomainError("CONFLICT", "Employee is already active");
     if (before.userId) {

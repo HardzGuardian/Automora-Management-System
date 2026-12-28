@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useId, useEffect, useRef, useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icons";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { cn } from "@/lib/cn";
@@ -10,8 +11,8 @@ export type QuickTaskOptions = {
   projects: { id: string; name: string }[];
   people: { id: string; name: string; designation: string | null; openTasks: number }[];
 };
-export type QuickTaskForm = { title: string; projectId: string; assigneeId: string; dueDate: string; priority: string };
-export type QuickTaskResult = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+export type QuickTaskForm = { title: string; projectId: string; assigneeIds: string[]; dueDate: string; priority: string; file?: File };
+export type QuickTaskResult = { ok: true; warning?: string } | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
 /** Server actions passed in from the page, so this component stays free of module imports. */
 export type QuickTaskActions = {
   load: () => Promise<{ ok: true; options: QuickTaskOptions } | { ok: false; error: string }>;
@@ -21,16 +22,18 @@ export type QuickTaskActions = {
 const PRIORITIES = ["Low", "Medium", "High", "Critical"] as const;
 
 type Form = QuickTaskForm;
-const EMPTY: Form = { title: "", projectId: "", assigneeId: "", dueDate: "", priority: "Medium" };
+const EMPTY: Form = { title: "", projectId: "", assigneeIds: [], dueDate: "", priority: "Medium" };
 
 /** Admin shortcut from the top bar: a right-hand panel that makes one task without leaving the page. */
 export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const [options, setOptions] = useState<QuickTaskOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [warning, setWarning] = useState<string>();
   const [created, setCreated] = useState(false);
   const [pending, start] = useTransition();
 
@@ -61,10 +64,12 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const file = new FormData(e.currentTarget as HTMLFormElement).get("file");
     setError(null);
     start(async () => {
-      const r = await actions.create(form);
+      const r = await actions.create({ ...form, file: file instanceof File && file.size ? file : undefined });
       if (r.ok) {
+        setWarning(r.warning);
         setCreated(true);
         return;
       }
@@ -85,13 +90,13 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
 
       <dialog
         ref={ref}
-        aria-labelledby="quick-task-title"
+        aria-labelledby={titleId}
         onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
         className="m-auto max-h-[90dvh] w-[min(34rem,94vw)] overflow-hidden rounded-xl border border-border bg-surface p-0 text-body shadow-xl backdrop:bg-black/40"
       >
         <div className="flex max-h-[90dvh] flex-col">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <h2 id="quick-task-title" className="text-lg font-semibold text-foreground">
+            <h2 id={titleId} className="text-lg font-semibold text-foreground">
               {created ? "Task created" : "New task"}
             </h2>
             <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="flex size-11 items-center justify-center rounded-md hover:bg-primary-soft">
@@ -104,7 +109,7 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
               <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
                 <Icon name="check" size={28} />
               </span>
-              <p className="text-base font-medium text-foreground">The assignee has been notified.</p>
+              <p className="text-base font-medium text-foreground">{warning ?? "The task has been assigned."}</p>
               <div className="flex gap-2">
                 <button type="button" className={buttonClass("secondary")} onClick={() => ref.current?.close()}>
                   Done
@@ -165,7 +170,7 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
                   {!options ? <p className="text-sm text-muted">Loading people…</p> : null}
                   <div className="flex flex-col gap-2">
                     {options?.people.map((p) => {
-                      const on = form.assigneeId === p.id;
+                      const on = form.assigneeIds.includes(p.id);
                       return (
                         <label
                           key={p.id}
@@ -175,7 +180,7 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
                           )}
                         >
                           <span className="flex items-center gap-2">
-                            <input type="radio" name="assignee" value={p.id} checked={on} onChange={() => set("assigneeId", p.id)} className="size-4 accent-primary" />
+                            <input type="checkbox" name="assignee" value={p.id} checked={on} onChange={() => set("assigneeIds", on ? form.assigneeIds.filter((id) => id !== p.id) : [...form.assigneeIds, p.id])} className="size-4 accent-primary" />
                             <span className="font-medium text-foreground">{p.name}</span>
                           </span>
                           <span className="text-xs text-muted">{p.openTasks} open</span>
@@ -190,6 +195,9 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
                   Due date
                   <input type="date" value={form.dueDate} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => set("dueDate", e.target.value)} className={inputClass} />
                   {fe("dueDate") ? <span className="text-sm font-normal text-danger">{fe("dueDate")}</span> : null}
+                </label>
+                <label className="block text-sm">Task document (optional, up to 10 MB)
+                  <input className="block w-full" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.csv,.txt" />
                 </label>
 
                 <fieldset>
@@ -212,7 +220,8 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
               </div>
 
               <div className="flex gap-2 border-t border-border p-4">
-                <button type="submit" disabled={pending || !form.title.trim() || !form.assigneeId} className={cn(buttonClass("primary"), "flex-1")}>
+                <Link className="self-center text-sm underline" href="/tasks/new" onClick={() => ref.current?.close()}>Full form</Link>
+                <button type="submit" disabled={pending || !form.title.trim() || !form.assigneeIds.length} className={cn(buttonClass("primary"), "flex-1")}>
                   {pending ? "Creating…" : "Create task"}
                 </button>
                 <button type="button" className={buttonClass("secondary")} onClick={() => ref.current?.close()}>

@@ -32,7 +32,7 @@ import {
 import { listRoles } from "@/modules/auth";
 import { departmentNamesForEmployees } from "@/modules/teams";
 import { listEmployeePaymentRecords, listOpenSalaryAdvances, listPartnerClaims, summarizeEmployeePayments } from "@/modules/finance";
-import { deactivateAction, reactivateAction, suspendAction } from "../actions";
+import { archiveEmployeeAction, deactivateAction, reactivateAction, suspendAction } from "../actions";
 import { ProfilePhotoCard } from "../_components/profile-photo-card";
 import { ActivityPanel, ProjectsPanel } from "./_components/work-panels";
 import { listPendingInvitations } from "@/modules/auth";
@@ -144,6 +144,13 @@ export default async function EmployeeDetailPage({
                     <input id="deactivate-reason" name="reason" maxLength={300} placeholder="Reason (optional)" className="min-h-10 rounded-md border border-field bg-surface px-3 text-sm" />
                   </ConfirmForm>
                 ) : null}
+                {canDeactivate && actor.roles.includes("Super Admin") && (
+                  <ConfirmForm action={archiveEmployeeAction} label="Delete" title={`Delete ${employee.fullName}?`}
+                    description="Move this employee to the recycle bin and block sign-in. Work and payment history stay intact. Restoring the profile leaves the account inactive."
+                    confirmLabel="Delete employee">
+                    <input type="hidden" name="id" value={id} />
+                  </ConfirmForm>
+                )}
                 {canSuspend ? (
                   <ConfirmForm
                     action={suspendAction}

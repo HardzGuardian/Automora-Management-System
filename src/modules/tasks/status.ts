@@ -17,6 +17,7 @@ export async function changeTaskStatus(actor: Actor, taskId: string, toRaw: stri
   const { dto, event } = await withTransaction(async (tx) => {
     const before = await loadTask(tx, actor, taskId); // out of scope → NOT_FOUND
     if (before.archivedAt) throw new DomainError("VALIDATION", "Archived tasks cannot change status");
+    if (to === "Completed" && before.status === to) return { dto: await loadTaskDTO(tx, actor, taskId), event: undefined };
     if (!canTransition(before.status, to)) {
       throw new DomainError("CONFLICT", `A task cannot move from ${before.status} to ${to}`);
     }

@@ -49,8 +49,8 @@ test("admin: edit a task, archive it, find it under Archived and restore it", as
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Renew office licence v2" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Archive task" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Archive task" }).click();
+  await page.getByRole("button", { name: "Delete task" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete task" }).click();
   await page.waitForURL(/\/tasks$/);
   await expect(page.getByRole("link", { name: "Renew office licence v2" })).toHaveCount(0);
 
@@ -81,8 +81,8 @@ test("admin: a project can be completed, reopened, archived and restored", async
   await pick("Reopen project");
   await expect(status()).toHaveAttribute("aria-label", /Active/);
   await pick("Completed");
-  await page.getByRole("button", { name: /^Archive$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Archive project" }).click();
+  await page.getByRole("button", { name: /^Delete$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
   await page.waitForTimeout(800);
   await page.goto("/projects?status=Archived");
   await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
@@ -109,6 +109,7 @@ test("clients: a second client with the same name is refused", async ({ page }) 
   await login(page, ADMIN);
   await page.goto("/clients/new");
   await page.getByLabel("Client name").fill("northwind traders");
+  await page.getByLabel("Phone").fill("5551234567");
   await page.getByRole("button", { name: "Create client" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "already exists" })).toBeVisible();
 });
@@ -185,7 +186,7 @@ test("employees tab: teams and tasks per person, Edit opens a modal and saves", 
   await page.goto("/employees");
   const row = page.getByRole("region", { name: "Employees" }).locator("li", { hasText: "Ravi Employee" });
   await expect(row).toContainText("Team A");
-  await row.locator("summary").click();
+  await row.locator("summary").press("Enter");
   await expect(row).toContainText("Employee code");
   await expect(row).toContainText(/open\)/);
   await page.getByRole("link", { name: "Edit Ravi Employee" }).click();

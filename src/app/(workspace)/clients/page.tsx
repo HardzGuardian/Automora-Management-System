@@ -21,7 +21,7 @@ function clientStatus(projects: ProjectOverviewRow[], own: string, archived: boo
   return "Completed";
 }
 
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; archived?: string; page?: string }> }) {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; archived?: string; status?: string; page?: string }> }) {
   const actor = await requireActor();
   if (!can(actor, "clients.read")) {
     return <p className="rounded-lg border border-border bg-surface p-5 text-muted">You do not have access to clients.</p>;
@@ -29,9 +29,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const PAGE_SIZE = 25;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
-  const [{ rows: clients, total }, projects] = await Promise.all([listClients(actor, { page, pageSize: PAGE_SIZE, search: sp.q, includeArchived: sp.archived === "1" }), projectsOverview(actor)]);
+  const [{ rows: clients, total }, projects] = await Promise.all([listClients(actor, { page, pageSize: PAGE_SIZE, search: sp.q, status: sp.status === "Active" ? "Active" : undefined, archivedOnly: sp.archived === "1" }), projectsOverview(actor)]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const pageHref = (n: number) => `/clients?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.archived === "1" ? { archived: "1" } : {}), page: String(n) }).toString()}`;
+  const pageHref = (n: number) => `/clients?${new URLSearchParams({ ...(sp.status === "Active" ? { status: "Active" } : {}), ...(sp.q ? { q: sp.q } : {}), ...(sp.archived === "1" ? { archived: "1" } : {}), page: String(n) }).toString()}`;
   const byClient = new Map<string, ProjectOverviewRow[]>();
   for (const p of projects) if (p.clientId) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), p]);
 
@@ -60,7 +60,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       />
 
       <Link href={sp.archived === "1" ? "/clients" : "/clients?archived=1"} className="w-fit text-[13px] font-medium text-primary-ink hover:text-primary-hover">
-        {sp.archived === "1" ? "Hide archived clients" : "Show archived clients"}
+        {sp.archived === "1" ? "View current clients" : "Show archived clients"}
       </Link>
 
       <section aria-label="Clients">
@@ -73,20 +73,24 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               const status = clientStatus(list, c.status, c.archived);
               return (
                 <li key={c.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
-                  <details open={i === 0 && clients.length > 1 ? true : undefined} className="group">
-                    <summary className="flex min-h-[68px] cursor-pointer list-none flex-wrap items-center gap-3.5 px-5 py-4">
+                  <div className="relative min-w-0 flex-1">
+                    <div className="relative flex min-h-[68px] flex-wrap items-center gap-3.5 pl-5 py-4 pr-12 hover:bg-primary-soft">
                       <span aria-hidden="true" className="inline-flex size-10 flex-none items-center justify-center rounded-lg bg-primary-soft font-bold text-primary-ink">
                         {c.name.slice(0, 1).toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-[1_1_220px]">
-                        <span className="block font-semibold text-foreground">{c.name}</span>
+                        <span className="block font-semibold text-foreground"><Link href={`/clients/${c.id}`} className="after:absolute after:inset-0 hover:underline">{c.name}</Link></span>
                         <span className="mt-0.5 block text-xs text-muted">{c.phone ?? c.contactPerson ?? "No contact yet"}</span>
                       </span>
                       <span className="flex-[0_1_140px] text-[13px] text-body">
                         {list.length} {list.length === 1 ? "project" : "projects"}
                       </span>
                       <StatusBadge status={status} />
-                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="flex-none text-body transition-transform group-open:rotate-180" />
+                    </div>
+                    <details open={i === 0 && clients.length > 1 ? true : undefined} className="group">
+                    <summary className="absolute right-0 top-3 flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-primary-soft">
+                      <span className="sr-only">Toggle preview for {c.name}</span>
+                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="flex-none relative z-10 text-body transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="px-5 pb-4 pl-[74px]">
                       {list.length === 0 ? (
@@ -110,7 +114,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                         </Link>
                       </p>
                     </div>
-                  </details>
+                    </details>
+                  </div>
                 </li>
               );
             })}

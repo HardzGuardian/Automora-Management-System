@@ -24,7 +24,7 @@ export default async function RecycleBinPage() {
                 <td className="px-3 py-2 capitalize">{item.type.replaceAll("_", " ")}</td>
                 <td className="max-w-[28rem] truncate px-3 py-2">{item.code ? <span className="mr-2 font-mono text-xs text-muted">{item.code}</span> : null}{item.name}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-muted">{formatDateTime(item.archivedAt, actor.timezone)}</td>
-                <td className="px-3 py-2"><ConfirmForm action={restoreRecycleItemAction} label="Restore" title={`Restore ${item.name}?`} description="This record will return to active lists." confirmLabel="Restore"><input type="hidden" name="type" value={item.type} /><input type="hidden" name="id" value={item.id} /></ConfirmForm></td>
+                <td className="px-3 py-2"><ConfirmForm action={restoreRecycleItemAction} label="Restore" title={`Restore ${item.name}?`} description={item.type === "employee" ? "Restore as inactive. Sign-in remains blocked until reactivation." : "This record will return to active lists."} confirmLabel="Restore"><input type="hidden" name="type" value={item.type} /><input type="hidden" name="id" value={item.id} /></ConfirmForm></td>
               </tr>
             ))}</tbody>
           </table>

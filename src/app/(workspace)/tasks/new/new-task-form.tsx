@@ -113,6 +113,9 @@ export function NewTaskForm({
         </fieldset>
       ) : null}
       <div>
+        <label className="block text-sm">Task document (optional, up to 10 MB)
+          <input className="block w-full" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.csv,.txt" />
+        </label>
         <button type="submit" disabled={pending} className={buttonClass("primary")}>
           {pending ? "Creating…" : "Create task"}
         </button>

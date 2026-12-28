@@ -20,6 +20,7 @@ describe("manager transitions", () => {
     for (const s of ["In Progress", "In Review", "Completed"] as const) {
       expect((await changeTaskStatus(w.manager, t.id, s)).status).toBe(s);
     }
+    await changeTaskStatus(w.manager, t.id, "Completed");
     const r = await row(t.id);
     expect(r.completedAt).toBeInstanceOf(Date);
     expect(r.completedBy).toBe(w.managerUserId);

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db, withTransaction } from "@/db";
-import { clientNotes, clients, departments, files, projectDocuments, projects, taskAttachments, taskComments, tasks, teams } from "@/db/schema";
+import { clientNotes, clients, departments, employees, files, projectDocuments, projects, taskAttachments, taskComments, tasks, teams } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { DomainError } from "@/lib/errors";
 import { unarchiveClient } from "@/modules/clients";
@@ -11,7 +11,7 @@ import { restoreDepartment, restoreTeam } from "@/modules/teams";
 import { audit } from "@/modules/audit";
 import { logTaskActivity } from "@/modules/tasks";
 
-export type RecycleItem = { type: "client" | "project" | "task" | "team" | "department" | "task_comment" | "task_document" | "project_document" | "client_note"; id: string; code: string | null; name: string; archivedAt: Date };
+export type RecycleItem = { type: "employee" | "client" | "project" | "task" | "team" | "department" | "task_comment" | "task_document" | "project_document" | "client_note"; id: string; code: string | null; name: string; archivedAt: Date };
 
 function requireAdmin(actor: Actor) {
   if (!actor.roles.includes("Super Admin")) throw new DomainError("FORBIDDEN", "Only administrators can access the recycle bin");
@@ -21,7 +21,8 @@ function requireAdmin(actor: Actor) {
 export async function listRecycleBin(actor: Actor): Promise<RecycleItem[]> {
   requireAdmin(actor);
   const company = actor.companyId;
-  const [clientRows, projectRows, taskRows, teamRows, departmentRows, commentRows, taskFileRows, projectFileRows, noteRows] = await Promise.all([
+  const [employeeRows, clientRows, projectRows, taskRows, teamRows, departmentRows, commentRows, taskFileRows, projectFileRows, noteRows] = await Promise.all([
+    db.select({ id: employees.id, code: employees.employeeCode, name: employees.fullName, archivedAt: employees.archivedAt }).from(employees).where(and(eq(employees.companyId, company), isNotNull(employees.archivedAt))),
     db.select({ id: clients.id, code: clients.clientCode, name: clients.name, archivedAt: clients.archivedAt }).from(clients).where(and(eq(clients.companyId, company), isNotNull(clients.archivedAt))).orderBy(desc(clients.archivedAt)),
     db.select({ id: projects.id, code: projects.projectCode, name: projects.name, archivedAt: projects.archivedAt }).from(projects).where(and(eq(projects.companyId, company), isNotNull(projects.archivedAt))).orderBy(desc(projects.archivedAt)),
     db.select({ id: tasks.id, code: tasks.taskCode, name: tasks.title, archivedAt: tasks.archivedAt }).from(tasks).where(and(eq(tasks.companyId, company), isNotNull(tasks.archivedAt))).orderBy(desc(tasks.archivedAt)),
@@ -35,6 +36,7 @@ export async function listRecycleBin(actor: Actor): Promise<RecycleItem[]> {
   const named = (type: RecycleItem["type"], rows: { id: string; name: string; archivedAt: Date | null; code?: string }[]): RecycleItem[] =>
     rows.filter((r): r is typeof r & { archivedAt: Date } => r.archivedAt !== null).map((r) => ({ type, id: r.id, code: r.code ?? null, name: r.name, archivedAt: r.archivedAt }));
   return [
+    ...named("employee", employeeRows),
     ...named("client", clientRows),
     ...named("project", projectRows),
     ...named("task", taskRows),
@@ -50,6 +52,13 @@ export async function listRecycleBin(actor: Actor): Promise<RecycleItem[]> {
 export async function restoreRecycleItem(actor: Actor, type: RecycleItem["type"], id: string): Promise<void> {
   requireAdmin(actor);
   switch (type) {
+    case "employee":
+      await withTransaction(async (tx) => {
+        const [row] = await tx.update(employees).set({ archivedAt: null }).where(and(eq(employees.id, id), eq(employees.companyId, actor.companyId), isNotNull(employees.archivedAt))).returning();
+        if (!row) throw new DomainError("NOT_FOUND", "Archived employee not found");
+        await audit.record(tx, { actor, entity: "employee", entityId: id, action: "employee.restored", after: { employmentStatus: row.employmentStatus } });
+      });
+      break;
     case "client": await unarchiveClient(actor, id); break;
     case "project": await changeProjectStatus(actor, id, "Active"); break;
     case "task": await unarchiveTask(actor, id); break;

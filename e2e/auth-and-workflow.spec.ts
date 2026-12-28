@@ -69,6 +69,7 @@ test.describe("workflow: client → project → task", () => {
 
     await page.goto("/clients/new");
     await page.getByLabel("Client name").fill(`E2E Client ${unique}`);
+    await page.getByLabel("Phone").fill("5551234567");
     await page.getByRole("button", { name: "Create client" }).click();
     await expect(page.getByRole("heading", { name: `E2E Client ${unique}` })).toBeVisible();
 

@@ -21,6 +21,8 @@ export const listTasksSchema = z.object({
   projectId: uuid.optional(),
   /** Only individual tasks: the ones that belong to no project. */
   individualOnly: z.boolean().default(false),
+  completedFrom: isoDate.optional(),
+  completedTo: isoDate.optional(),
   dueFrom: isoDate.optional(),
   dueTo: isoDate.optional(),
   overdue: z.boolean().optional(),
@@ -79,6 +81,8 @@ export async function listTasks(actor: Actor, input: ListTasksInput): Promise<{ 
   if (f.assigneeId) {
     conds.push(sql`EXISTS (SELECT 1 FROM task_assignees ta2 WHERE ta2.task_id = ${tasks.id} AND ta2.employee_id = ${f.assigneeId})`);
   }
+  if (f.completedFrom) conds.push(sql`(${tasks.completedAt} AT TIME ZONE ${actor.timezone})::date >= ${f.completedFrom}::date`);
+  if (f.completedTo) conds.push(sql`(${tasks.completedAt} AT TIME ZONE ${actor.timezone})::date <= ${f.completedTo}::date`);
   if (f.dueFrom) conds.push(sql`${tasks.dueDate} >= ${f.dueFrom}::date`);
   if (f.dueTo) conds.push(sql`${tasks.dueDate} <= ${f.dueTo}::date`);
   if (f.overdue) conds.push(overdueCondition(todayInTz(actor.timezone)));

@@ -151,11 +151,11 @@ export default async function TaskDetailPage({ params, searchParams }: { params:
               {canArchive ? (
                 <ConfirmForm
                   action={archiveTaskAction}
-                  label="Archive task"
+                  label="Delete task"
                   triggerClassName="min-h-9"
-                  title="Archive this task?"
+                  title="Delete this task?"
                   description="It disappears from task lists and the board. Its history, comments and files are kept."
-                  confirmLabel="Archive task"
+                  confirmLabel="Delete task"
                 >
                   <input type="hidden" name="id" value={id} />
                 </ConfirmForm>
@@ -244,6 +244,7 @@ export default async function TaskDetailPage({ params, searchParams }: { params:
         </SectionCard>
       ) : null}
 
+      <div id="assignees" className="scroll-mt-24" />
       <SectionCard title="Assigned to" count={task.assignees.length} className="mt-6">
         {task.assignees.length === 0 ? (
           <p className="text-sm text-muted">Nobody is assigned yet.</p>

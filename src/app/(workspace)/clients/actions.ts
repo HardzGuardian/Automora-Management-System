@@ -16,6 +16,7 @@ function clientFields(fd: FormData) {
   return {
     name: str(fd.get("name")),
     contactPerson: str(fd.get("contactPerson")),
+    email: str(fd.get("email")),
     phone: str(fd.get("phone")),
     address: str(fd.get("address")),
     serviceType: str(fd.get("serviceType")),

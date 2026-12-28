@@ -5,7 +5,7 @@ const isText: Sniff = (b) => !b.subarray(0, 8192).includes(0);
 
 type Rule = { mimes: readonly string[]; canonical: string; sniff: Sniff };
 
-// Allowed uploads (open decision #9 default): 10 MB; pdf, png, jpg, docx, xlsx, csv, txt.
+// Allowed uploads (open decision #9 default): 10 MB; pdf, png, jpg, docx, xlsx, pptx, csv, txt.
 // Extension, declared MIME type and the file's actual signature must all agree.
 const RULES: Readonly<Record<string, Rule>> = {
   pdf: { mimes: ["application/pdf"], canonical: "application/pdf", sniff: startsWith([0x25, 0x50, 0x44, 0x46, 0x2d]) },
@@ -15,6 +15,11 @@ const RULES: Readonly<Record<string, Rule>> = {
   docx: {
     mimes: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
     canonical: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    sniff: startsWith([0x50, 0x4b, 0x03, 0x04]),
+  },
+  pptx: {
+    mimes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+    canonical: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     sniff: startsWith([0x50, 0x4b, 0x03, 0x04]),
   },
   xlsx: {

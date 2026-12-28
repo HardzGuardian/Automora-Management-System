@@ -124,17 +124,21 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
               const teamLine = w.teams.length === 0 ? "No team yet" : w.teams.map((t) => t.team + (t.role === "lead" ? " (lead)" : "")).join(", ");
               return (
                 <li key={e.id} className="flex items-start gap-2 pr-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
-                  <details className="group min-w-0 flex-1">
-                    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto_auto] items-start gap-x-4 gap-y-1 py-[18px] pl-6 max-md:grid-cols-[minmax(0,1fr)_auto_auto]">
+                  <div className="relative min-w-0 flex-1">
+                    <div className="relative grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto_auto] items-start gap-x-4 gap-y-1 py-[18px] pl-6 max-md:grid-cols-[minmax(0,1fr)_auto_auto] pr-12 hover:bg-primary-soft">
                       <span className="min-w-0">
-                        <span className="block font-semibold text-foreground">{e.fullName}</span>
+                        <span className="block font-semibold text-foreground"><Link href={`/employees/${e.id}`} className="after:absolute after:inset-0 hover:underline">{e.fullName}</Link></span>
                         <span className="mt-0.5 block truncate text-xs text-muted">{e.workEmail}</span>
                       </span>
                       <span className="min-w-0 text-body max-md:hidden">{e.employmentType === "Internship" ? "Internship" : e.designation ?? "—"}</span>
                       <span className={w.teams.length === 0 ? "min-w-0 text-muted max-md:hidden" : "min-w-0 text-body max-md:hidden"}>{teamLine}</span>
                       <span className="whitespace-nowrap text-xs tabular-nums text-muted max-md:hidden">{w.openTasks} open</span>
                       <StatusBadge status={e.employmentStatus} />
-                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="mt-0.5 text-body transition-transform group-open:rotate-180" />
+                    </div>
+                    <details className="group">
+                    <summary className="absolute right-0 top-3 flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-primary-soft">
+                      <span className="sr-only">Toggle preview for {e.fullName}</span>
+                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="mt-0.5 relative z-10 text-body transition-transform group-open:rotate-180" />
                     </summary>
                     <div className="mb-4 ml-6 rounded-lg border border-border bg-background px-5 py-4">
                       <dl className="m-0 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -168,7 +172,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                         </Link>
                       </p>
                     </div>
-                  </details>
+                    </details>
+                  </div>
                   {canEdit ? (
                     <Link href={`/employees/${e.id}/edit`} aria-label={`Edit ${e.fullName}`} className={buttonClass("secondary", "mt-3 min-h-9 px-3 text-xs")}>
                       Edit

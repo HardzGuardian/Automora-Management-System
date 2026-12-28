@@ -256,13 +256,13 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
             label={
               <>
                 <Icon name="archived" size={16} />
-                Archive
+                Delete
               </>
             }
             triggerClassName="min-h-[38px]! gap-2 px-3.5 text-[13px] text-danger"
-            title="Archive this project?"
+            title="Delete this project?"
             description={CONSEQUENCE.Archived!}
-            confirmLabel="Archive project"
+            confirmLabel="Delete project"
           >
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="to" value="Archived" />
@@ -417,7 +417,11 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
                               <div className="text-xs text-muted">{t.taskCode}</div>
                             </td>
                             <td className="px-3 py-2.5">
-                              {canAssign ? (
+                              {canAssign && t.assignees.length > 1 ? (
+                                <Link className="text-primary-ink underline" href={`/tasks/${t.id}#assignees`}>
+                                  Edit assignees ({t.assignees.length})
+                                </Link>
+                              ) : canAssign ? (
                                 <AutoSubmitSelect
                                   action={projectTaskAssigneeAction}
                                   name="employeeId"

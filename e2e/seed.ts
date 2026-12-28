@@ -3,6 +3,10 @@ import { config } from "dotenv";
 import { randomUUID } from "node:crypto";
 
 config({ quiet: true });
+if (!process.env.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL === process.env.DATABASE_URL ||
+    !new URL(process.env.TEST_DATABASE_URL).pathname.includes("test")) {
+  throw new Error("Seed requires a dedicated test database");
+}
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 
 export const E2E_PASSWORD = "e2e-password-123";
@@ -40,7 +44,7 @@ async function main() {
     await f.grantPermissions(company.id, u.id, keys as never, role);
     return { user: u, employee: e };
   };
-  const admin = await mkUser(ADMIN_EMAIL, "Asha Admin", ALL_PERMISSION_KEYS, "Super Admin (e2e)");
+  const admin = await mkUser(ADMIN_EMAIL, "Asha Admin", ALL_PERMISSION_KEYS, "Super Admin");
   const emp = await mkUser(EMPLOYEE_EMAIL, "Ravi Employee", SYSTEM_ROLES.Employee, "Employee (e2e)");
 
   const a = await loadActor(admin.user.id);

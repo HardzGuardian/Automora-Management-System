@@ -1,3 +1,4 @@
+import { listRecycleBin, restoreRecycleItem } from "@/modules/recycle-bin";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -14,6 +15,7 @@ import {
 } from "@/test/factories";
 import { acceptInvitation, createInvitation, resendInvitation } from "@/modules/auth";
 import {
+  archiveEmployee,
   assertAssignable,
   deactivateEmployee,
   reactivateEmployee,
@@ -50,6 +52,18 @@ async function world(adminKeys: Parameters<typeof grantPermissions>[2] = ["emplo
   const staff = await createEmployee(company.id, { userId: staffUser.id });
   return { company, actor, adminEmp, staff, staffUser, email };
 }
+
+it("restricts employee removal and keeps restored accounts inactive", async () => {
+  const { actor, staff } = await world();
+  await expect(archiveEmployee(actor, staff.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const admin = { ...actor, roles: ["Super Admin"] };
+  await archiveEmployee(admin, staff.id);
+  expect(await listRecycleBin(admin)).toContainEqual(expect.objectContaining({ type: "employee", id: staff.id }));
+  await expect(reactivateEmployee(admin, staff.id)).rejects.toMatchObject({ code: "CONFLICT" });
+  await restoreRecycleItem(admin, "employee", staff.id);
+  const [row] = await db.select().from(employees).where(eq(employees.id, staff.id));
+  expect(row).toMatchObject({ archivedAt: null, employmentStatus: "Inactive" });
+});
 
 describe("deactivate / reactivate", () => {
   it("deactivates: status, ban, sessions revoked, cannot sign in, history kept", async () => {

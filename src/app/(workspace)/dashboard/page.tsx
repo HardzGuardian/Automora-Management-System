@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/dates";
 import { ControlPanel } from "@/components/ui/odoo";
 import { HeroStat, StripStat } from "@/components/dashboard/hero-stat";
 import { getSession } from "@/lib/auth/session";
@@ -121,6 +122,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const c = dash.counts;
   const personal = dash.audience === "personal";
   const tasksHref = personal ? "/tasks?show=mine" : "/tasks";
+  const drill = (filter: string) => tasksHref + (personal ? "&" : "?") + filter;
   const overdueHref = "/tasks?show=overdue";
 
   // Design: one "Due soon" table, overdue work first, then what is coming up.
@@ -176,15 +178,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             href={overdueHref}
             hint={c.overdueTasks > 0 ? "Past their due date. Open the list to catch up." : "Nothing is late. Nice work."}
           />
-          <HeroStat label="Due in next 7 days" value={c.dueNext7Days} icon="pending" tone="warning" href={tasksHref} hint="Coming up this week." />
-          <HeroStat label="Open tasks" value={c.openTasks} icon="tasks" tone="info" href={tasksHref} hint={`${c.inProgressTasks} in progress right now.`} />
+          <HeroStat label="Due in next 7 days" value={c.dueNext7Days} icon="pending" tone="warning" href={drill(`focus=open&from=${dash.range.today}&to=${addDays(dash.range.today, 7)}`)} hint="Coming up this week." />
+          <HeroStat label="Open tasks" value={c.openTasks} icon="tasks" tone="info" href={drill("focus=open")} hint={`${c.inProgressTasks} in progress right now.`} />
         </div>
         <div className="flex flex-wrap divide-x divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] max-md:divide-x-0 max-md:divide-y">
-          <StripStat label="In progress" value={c.inProgressTasks} href={tasksHref} />
-          <StripStat label="Completed" value={c.completedTasks} note="period total" href={tasksHref} />
-          <StripStat label="Active projects" value={c.activeProjects} href="/projects" />
-          {c.activeEmployees !== null ? <StripStat label="Active employees" value={c.activeEmployees} href="/employees" /> : null}
-          {c.activeClients !== null ? <StripStat label="Active clients" value={c.activeClients} href="/clients" /> : null}
+          <StripStat label="In progress" value={c.inProgressTasks} href={drill("focus=progress")} />
+          <StripStat label="Completed" value={c.completedTasks} note="period total" href={drill(`focus=completed&start=${dash.range.from}&end=${dash.range.to}`)} />
+          <StripStat label="Active projects" value={c.activeProjects} href="/projects?status=Active" />
+          {c.activeEmployees !== null ? <StripStat label="Active employees" value={c.activeEmployees} href="/employees?status=Active" /> : null}
+          {c.activeClients !== null ? <StripStat label="Active clients" value={c.activeClients} href="/clients?status=Active" /> : null}
         </div>
       </section>
 

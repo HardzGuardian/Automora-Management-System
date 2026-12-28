@@ -36,6 +36,7 @@ export function AutoSubmitSelect({
         {label}
       </label>
       <select
+        key={value}
         id={`${name}-${hidden.id ?? hidden.taskId ?? ""}`}
         name={name}
         defaultValue={value}

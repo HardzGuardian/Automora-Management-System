@@ -7,8 +7,7 @@ test("employee page has all six views: Overview, Assigned, Completed, Overdue, P
   await login(page, ADMIN);
   await page.goto("/employees");
   const row = page.getByRole("region", { name: "Employees" }).locator("li", { hasText: "Ravi Employee" });
-  await row.locator("summary").click();
-  await row.getByRole("link", { name: "Open full profile" }).click();
+  await row.getByRole("link", { name: "Ravi Employee", exact: true }).click();
   await page.waitForURL(/\/employees\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Ravi Employee" })).toBeVisible(); // overview
 
@@ -28,8 +27,7 @@ test("employee page has all six views: Overview, Assigned, Completed, Overdue, P
 test("client page shows the client's projects first; a project opens its unpaid charges, invoices and tasks", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/clients");
-  await page.getByText("Northwind Traders").first().click(); // opens the client's row
-  await page.getByRole("listitem").filter({ hasText: "Northwind Traders" }).getByRole("link", { name: "Client details and notes" }).click();
+  await page.getByRole("link", { name: "Northwind Traders" }).click();
   await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
 
   // The client page itself: projects (and the client's own notes), not the project-level lists.

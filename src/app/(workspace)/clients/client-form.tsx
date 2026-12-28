@@ -16,6 +16,7 @@ const MAIN = [
   { name: "phone", label: "Phone", type: "tel", required: true },
 ] as const;
 const MORE = [
+  { name: "email", label: "Email", type: "email" },
   { name: "contactPerson", label: "Contact person" },
   { name: "address", label: "Address" },
   { name: "serviceType", label: "Service type", hint: "For example: web design, bookkeeping, support retainer." },

@@ -57,7 +57,7 @@ export function DocUpload({ projectId }: { projectId: string }) {
         <Icon name="upload" size={24} className="text-primary-ink" />
         <span>
           <span className="block font-medium">{pending ? "Uploading…" : "Drop a file here or choose one"}</span>
-          <span className="block text-xs text-muted">PDF, PNG, JPG, DOCX, XLSX, CSV or TXT. Up to 10 MB.</span>
+          <span className="block text-xs text-muted">PDF, PNG, JPG, DOCX, XLSX, PPTX, CSV or TXT. Up to 10 MB.</span>
         </span>
         <input
           ref={input}
@@ -65,7 +65,7 @@ export function DocUpload({ projectId }: { projectId: string }) {
           type="file"
           multiple
           disabled={pending}
-          accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.csv,.txt"
+          accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.csv,.txt"
           className="sr-only"
           onChange={(e) => e.target.files && send(e.target.files)}
         />

@@ -31,6 +31,7 @@ describe("docKind", () => {
   it("groups mime types into the four design filters", () => {
     expect(docKind("application/pdf")).toBe("PDF");
     expect(docKind("image/png")).toBe("Images");
+    expect(docKind("application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("PPTX");
     expect(docKind("text/csv")).toBe("Sheets");
     expect(docKind("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe("Sheets");
     expect(docKind("text/plain")).toBe("Docs");

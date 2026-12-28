@@ -13,4 +13,4 @@ export {
   type TaskTab,
   type Workload,
 } from "./workload";
-export { assertAssignable, deactivateEmployee, reactivateEmployee, suspendEmployee } from "./lifecycle";
+export { archiveEmployee, assertAssignable, deactivateEmployee, reactivateEmployee, suspendEmployee } from "./lifecycle";

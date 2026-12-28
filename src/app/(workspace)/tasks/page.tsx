@@ -1,3 +1,5 @@
+import { QuickTaskButton } from "@/components/layout/quick-task-panel";
+import { createQuickTaskAction, loadQuickTaskOptions } from "../quick-task-actions";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { AutoForm } from "@/components/ui/auto-form";
@@ -36,6 +38,9 @@ type SP = {
   assignee?: string;
   project?: string;
   kind?: string;
+  focus?: string;
+  start?: string;
+  end?: string;
   from?: string;
   to?: string;
   month?: string;
@@ -108,6 +113,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const to = sp.to && ISO.test(sp.to) ? sp.to : undefined;
 
   const filters: ListTasksInput = {
+    status: sp.focus === "open" ? ["Pending", "In Progress", "In Review"] : sp.focus === "progress" ? ["In Progress"] : sp.focus === "completed" ? ["Completed"] : undefined,
+    completedFrom: sp.focus === "completed" && sp.start && ISO.test(sp.start) ? sp.start : undefined,
+    completedTo: sp.focus === "completed" && sp.end && ISO.test(sp.end) ? sp.end : undefined,
     includeArchived: false,
     search: sp.q?.trim() || undefined,
     priority: priority ? [priority] : undefined,
@@ -148,11 +156,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-4">
+      {filters.status && <div className="text-sm">{sp.focus === "open" ? "Open tasks" : filters.status[0]} {filters.completedFrom && ` · ${filters.completedFrom} – ${filters.completedTo}`} {from && to && ` · Due ${from} – ${to}`} <Link className="underline" href="/tasks">Clear filters</Link></div>}
       <ControlPanel
         crumbs={[{ label: personal ? "My tasks" : "Tasks" }]}
         description={personal ? "Your tasks across all projects." : undefined}
         actions={
-          can(actor, "tasks.create") || can(actor, "tasks.create.in_project") ? (
+          can(actor, "tasks.create") && canAssign ? (
+            <QuickTaskButton actions={{ create: createQuickTaskAction, load: loadQuickTaskOptions }} />
+          ) : can(actor, "tasks.create") || can(actor, "tasks.create.in_project") ? (
             <Link href="/tasks/new" className={buttonClass("primary", "min-h-9 px-3.5")}>
               New<span className="sr-only"> task</span>
             </Link>
@@ -160,7 +171,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         }
         search={
           <form method="get" role="search" aria-label="Search tasks">
-            {(["show", "layout", "sort", "month", "priority", "assignee", "project", "kind", "from", "to"] as const)
+            {(["focus", "start", "end", "show", "layout", "sort", "month", "priority", "assignee", "project", "kind", "from", "to"] as const)
               .filter((k) => sp[k])
               .map((k) => (
                 <input key={k} type="hidden" name={k} value={sp[k]} />
@@ -184,7 +195,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               </summary>
               <div className="absolute right-0 z-20 mt-1.5 w-[min(560px,92vw)] rounded-xl border border-border bg-surface p-4 shadow-[var(--elev-3)]">
                 <AutoForm debounceInputs label="Task filters" className="grid gap-3 sm:grid-cols-2">
-                  {(["show", "layout", "month", "q"] as const)
+                  {(["focus", "start", "end", "show", "layout", "month", "q"] as const)
                     .filter((k) => sp[k])
                     .map((k) => (
                       <input key={k} type="hidden" name={k} value={sp[k]} />
@@ -321,7 +332,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               <select name="op" aria-label="Bulk action" defaultValue="status" className="h-9 rounded-md border border-field bg-surface px-2">
                 <option value="status">Set status</option>
                 {canAssign ? <option value="assign">Add assignee</option> : null}
-                {can(actor, "tasks.archive") ? <option value="archive">Archive</option> : null}
+                {can(actor, "tasks.archive") ? <option value="archive">Delete (move to archive)</option> : null}
               </select>
               <select name="status" aria-label="New status" className="h-9 rounded-md border border-field bg-surface px-2">
                 {Object.entries(LABEL).map(([v, l]) => (
@@ -431,7 +442,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                                 className="w-[140px] border-field bg-surface text-foreground"
                               />
                             ) : (
-                              <span title={whoText(t)}>{t.assignees.length > 1 ? `${t.assignees[0].fullName} +${t.assignees.length - 1}` : whoText(t)}</span>
+                              canAssign && !single && !t.archived ? <Link className="text-primary-ink underline" href={`/tasks/${t.id}#assignees`}>Edit assignees ({t.assignees.length})</Link> : <span title={whoText(t)}>{t.assignees.length > 1 ? `${t.assignees[0].fullName} +${t.assignees.length - 1}` : whoText(t)}</span>
                             )}
                           </td>
                         )}

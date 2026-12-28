@@ -196,6 +196,7 @@ function taskBack(o: { projectId: string | null; returnTo: string | null }, erro
 }
 
 function refreshTasks(o: { projectId: string | null }) {
+  revalidatePath("/projects");
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   if (o.projectId) revalidatePath(`/projects/${o.projectId}`);
@@ -294,7 +295,7 @@ export async function updateProjectAction(_prev: EditProjectState, fd: FormData)
   if (!r.ok) return { error: r.error.message, fieldErrors: r.error.fieldErrors };
   revalidatePath(`/projects/${id}`);
   revalidatePath("/projects");
-  return { saved: true };
+  redirect("/projects");
 }
 
 export async function changeOwnerAction(fd: FormData): Promise<void> {
