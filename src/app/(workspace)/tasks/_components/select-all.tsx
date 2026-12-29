@@ -9,7 +9,7 @@ export function SelectAll({ label = "Select all tasks" }: { label?: string }) {
       className="size-4"
       onChange={(e) => {
         const on = e.currentTarget.checked;
-        document.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="taskId"]').forEach((c) => {
+        e.currentTarget.closest("table")?.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="taskId"]').forEach((c) => {
           c.checked = on;
         });
       }}

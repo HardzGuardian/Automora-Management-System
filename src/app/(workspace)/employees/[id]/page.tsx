@@ -1,11 +1,11 @@
+import { AccountStatus } from "../account-status";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Alert } from "@/components/ui/alert";
 import { Chatter } from "@/components/ui/chatter";
-import { FieldGrid, FormView, SheetTitle, SmartButtons, StatusBar } from "@/components/ui/odoo";
+import { FieldGrid, FormView, SheetTitle, SmartButtons } from "@/components/ui/odoo";
 import { auditChatterEntries } from "../../_components/audit-chatter";
-import { ConfirmForm } from "@/components/ui/confirm-dialog";
 import { DueDate } from "@/components/ui/due-date";
 import { formatDateTime } from "@/components/ui/format";
 import { Priority } from "@/components/ui/priority";
@@ -32,7 +32,6 @@ import {
 import { listRoles } from "@/modules/auth";
 import { departmentNamesForEmployees } from "@/modules/teams";
 import { listEmployeePaymentRecords, listOpenSalaryAdvances, listPartnerClaims, summarizeEmployeePayments } from "@/modules/finance";
-import { archiveEmployeeAction, deactivateAction, reactivateAction, suspendAction } from "../actions";
 import { ProfilePhotoCard } from "../_components/profile-photo-card";
 import { ActivityPanel, ProjectsPanel } from "./_components/work-panels";
 import { listPendingInvitations } from "@/modules/auth";
@@ -107,13 +106,7 @@ export default async function EmployeeDetailPage({
   const paymentAnalytics = canSeeEmployeePay ? summarizeEmployeePayments(empPayRecords) : [];
   const isIntern = employee.employmentType === "Internship";
   const today = todayInTz(actor.timezone);
-  const active = employee.employmentStatus === "Active";
-  const canDeactivate = can(actor, "employees.deactivate");
-  const canSuspend = can(actor, "users.suspend");
-  const showActions = active ? canDeactivate || canSuspend : canDeactivate;
-
   const historyEntries = await auditChatterEntries(actor, "employee", id);
-  const statusNow = employee.employmentStatus;
 
   return (
     <FormView
@@ -125,64 +118,6 @@ export default async function EmployeeDetailPage({
           </Link>
         ) : null
       }
-      actions={
-        showActions ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Employee actions">
-            {active ? (
-              <>
-                {canDeactivate ? (
-                  <ConfirmForm
-                    action={deactivateAction}
-                    label="Deactivate"
-                    title={`Deactivate ${employee.fullName}?`}
-                    description="They are signed out, cannot sign in, and cannot be assigned new work. Their history and existing assignments are kept. You can reactivate them later."
-                    confirmLabel="Deactivate"
-                    formClassName="flex flex-col gap-2"
-                  >
-                    <input type="hidden" name="id" value={id} />
-                    <label className="sr-only" htmlFor="deactivate-reason">Reason</label>
-                    <input id="deactivate-reason" name="reason" maxLength={300} placeholder="Reason (optional)" className="min-h-10 rounded-md border border-field bg-surface px-3 text-sm" />
-                  </ConfirmForm>
-                ) : null}
-                {canDeactivate && actor.roles.includes("Super Admin") && (
-                  <ConfirmForm action={archiveEmployeeAction} label="Delete" title={`Delete ${employee.fullName}?`}
-                    description="Move this employee to the recycle bin and block sign-in. Work and payment history stay intact. Restoring the profile leaves the account inactive."
-                    confirmLabel="Delete employee">
-                    <input type="hidden" name="id" value={id} />
-                  </ConfirmForm>
-                )}
-                {canSuspend ? (
-                  <ConfirmForm
-                    action={suspendAction}
-                    label="Suspend"
-                    title={`Suspend ${employee.fullName}?`}
-                    description="Their account is blocked and all their sessions end immediately. Their history and assignments are kept. A user with the right permission can reactivate them."
-                    confirmLabel="Suspend"
-                    formClassName="flex flex-col gap-2"
-                  >
-                    <input type="hidden" name="id" value={id} />
-                    <label className="sr-only" htmlFor="suspend-reason">Reason</label>
-                    <input id="suspend-reason" name="reason" maxLength={300} placeholder="Reason (optional)" className="min-h-10 rounded-md border border-field bg-surface px-3 text-sm" />
-                  </ConfirmForm>
-                ) : null}
-              </>
-            ) : (
-              <form action={reactivateAction}>
-                <input type="hidden" name="id" value={id} />
-                <button type="submit" className={buttonClass("secondary")}>
-                  Reactivate
-                </button>
-              </form>
-            )}
-          </div>
-        ) : null
-      }
-      statusbar={
-        <StatusBar
-          label="Account status"
-          stages={["Active", "Inactive", "Suspended"].map((s) => ({ key: s, label: s, state: statusNow === s ? "current" : "todo" }))}
-        />
-      }
       chatter={historyEntries ? <Chatter entries={historyEntries} timeZone={actor.timezone} title="History" empty="No changes recorded yet." /> : undefined}
     >
       {actionError ? (
@@ -190,10 +125,12 @@ export default async function EmployeeDetailPage({
           <Alert tone="error">{actionError.slice(0, 300)}</Alert>
         </div>
       ) : null}
+      <div className="mb-5 border-b border-border pb-4">
+        <AccountStatus actor={actor} employee={employee} />
+      </div>
       <SheetTitle
         code={employee.employeeCode}
         title={employee.fullName}
-        badges={<span className="text-base text-muted">{isIntern ? "Internship" : "Employee"}{employee.designation ? ` · ${employee.designation}` : ""}</span>}
         smart={
           workload ? (
             <SmartButtons
@@ -207,30 +144,31 @@ export default async function EmployeeDetailPage({
           ) : undefined
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_230px]">
-        <FieldGrid
-          items={[
-            { label: "Work email", value: <a href={`mailto:${employee.workEmail}`} className={linkClass}>{employee.workEmail}</a> },
-            { label: "Phone", value: employee.phone },
-            { label: "Designation", value: employee.designation },
-            { label: "Employment type", value: employee.employmentType },
-            { label: "Department", value: department },
-            { label: isIntern ? "Internship start" : "Joined", value: employee.joiningDate },
-            ...(isIntern ? [
-              { label: "Internship end", value: employee.internshipEndDate },
-              { label: "Mentor", value: employee.internshipMentor },
-            ] : []),
-            { label: "Sign-in", value: employee.hasAccount ? "Has an account" : "No account yet" },
-            { label: "Status", value: <StatusBadge status={employee.employmentStatus} /> },
-            { label: "Added", value: formatDateTime(employee.createdAt, actor.timezone) },
-          ]}
-        />
-        <ProfilePhotoCard
-          employeeId={id}
-          name={employee.fullName}
-          fileId={employee.profileImageFileId}
-          canChange={actor.employeeId === id || can(actor, "employees.update")}
-        />
+      <div className="@container">
+        <div className="grid items-start gap-5 @min-[48rem]:grid-cols-[minmax(0,1fr)_230px]">
+          <FieldGrid
+            items={[
+              { label: "Work email", value: <a href={`mailto:${employee.workEmail}`} className={linkClass}>{employee.workEmail}</a> },
+              { label: "Phone", value: employee.phone },
+              { label: "Designation", value: employee.designation },
+              { label: "Employment type", value: employee.employmentType },
+              { label: "Department", value: department },
+              { label: isIntern ? "Internship start" : "Joined", value: employee.joiningDate },
+              ...(isIntern ? [
+                { label: "Internship end", value: employee.internshipEndDate },
+                { label: "Mentor", value: employee.internshipMentor },
+              ] : []),
+              { label: "Sign-in", value: employee.hasAccount ? "Has an account" : "No account yet" },
+              { label: "Added", value: formatDateTime(employee.createdAt, actor.timezone) },
+            ]}
+          />
+          <ProfilePhotoCard
+            employeeId={id}
+            name={employee.fullName}
+            fileId={employee.profileImageFileId}
+            canChange={actor.employeeId === id || can(actor, "employees.update")}
+          />
+        </div>
       </div>
       <div className="mt-2 flex flex-col gap-5">
           {!employee.hasAccount && can(actor, "users.invite") && pendingInvites.length > 0 ? (

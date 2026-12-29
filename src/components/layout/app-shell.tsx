@@ -5,22 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { isActive, type NavItem, type Tone } from "./nav";
+import { isActive, type NavItem } from "./nav";
 import { QuickTaskButton, type QuickTaskActions } from "./quick-task-panel";
 
 export type ShellUser = { name: string; email: string; roles: string[] };
 
 const COLLAPSE_KEY = "automora.sidebar.collapsed";
-
-/** Icon chip colors: soft at rest, solid for the current module. Full class names so Tailwind finds them. */
-const CHIP: Record<Tone, { rest: string; on: string; row: string }> = {
-  green: { rest: "bg-[var(--tone-green-soft)] text-[var(--tone-green)]", on: "bg-[var(--tone-green)] text-white", row: "bg-[var(--tone-green-soft)]" },
-  blue: { rest: "bg-[var(--tone-blue-soft)] text-[var(--tone-blue)]", on: "bg-[var(--tone-blue)] text-white", row: "bg-[var(--tone-blue-soft)]" },
-  amber: { rest: "bg-[var(--tone-amber-soft)] text-[var(--tone-amber)]", on: "bg-[var(--tone-amber)] text-white", row: "bg-[var(--tone-amber-soft)]" },
-  teal: { rest: "bg-[var(--tone-teal-soft)] text-[var(--tone-teal)]", on: "bg-[var(--tone-teal)] text-white", row: "bg-[var(--tone-teal-soft)]" },
-  rose: { rest: "bg-[var(--tone-rose-soft)] text-[var(--tone-rose)]", on: "bg-[var(--tone-rose)] text-white", row: "bg-[var(--tone-rose-soft)]" },
-  slate: { rest: "bg-[var(--tone-slate-soft)] text-[var(--tone-slate)]", on: "bg-[var(--tone-slate)] text-white", row: "bg-[var(--tone-slate-soft)]" },
-};
 
 /** The child page that best matches the address: the one that agrees on the most query values. */
 function bestChild(item: NavItem, pathname: string, params: URLSearchParams): string | null {
@@ -40,7 +30,6 @@ function bestChild(item: NavItem, pathname: string, params: URLSearchParams): st
 
 function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavItem; pathname: string; params: URLSearchParams; collapsed: boolean; onNavigate?: () => void }) {
   const active = isActive(item, pathname);
-  const tone = CHIP[item.tone ?? "slate"];
   const kids = item.children ?? [];
   const current = active ? bestChild(item, pathname, params) : null;
   return (
@@ -51,18 +40,18 @@ function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavIt
         aria-current={active ? "page" : undefined}
         title={collapsed ? item.label : undefined}
         className={cn(
-          "group flex min-h-10 items-center gap-3 rounded-xl px-2 text-sm font-medium transition-colors",
+          "group flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
           collapsed && "justify-center px-0",
-          active ? cn(tone.row, "text-foreground") : "text-body hover:bg-background hover:text-foreground",
+          active ? "bg-[#c4f2dd] text-[#133f34]" : "text-[#d1e3df] hover:bg-white/10 hover:text-white",
         )}
       >
-        <span className={cn("inline-flex size-8 flex-none items-center justify-center rounded-lg transition-colors", active ? tone.on : tone.rest)}>
+        <span className="inline-flex size-5 flex-none items-center justify-center">
           <Icon name={item.icon} size={17} />
         </span>
         <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
       </Link>
       {active && kids.length > 0 && !collapsed ? (
-        <ul className="m-0 mb-1 ml-[19px] mt-0.5 list-none border-l border-border p-0 pl-3">
+        <ul className="m-0 mb-1 ml-[19px] mt-0.5 list-none border-l border-white/20 p-0 pl-3">
           {kids.map((k) => (
             <li key={k.href}>
               <Link
@@ -71,7 +60,7 @@ function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavIt
                 aria-current={current === k.href ? "page" : undefined}
                 className={cn(
                   "flex min-h-8 items-center gap-2 rounded-lg px-2 text-[13px] transition-colors",
-                  current === k.href ? "bg-surface font-semibold text-foreground shadow-[var(--elev-1)]" : "text-muted hover:bg-background hover:text-foreground",
+                  current === k.href ? "bg-white/10 font-semibold text-white" : "text-[#b2cbc5] hover:bg-white/10 hover:text-white",
                 )}
               >
                 {k.label}
@@ -87,8 +76,8 @@ function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavIt
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5" aria-label={collapsed ? "Automora" : undefined}>
-      <span aria-hidden="true" className="inline-flex size-9 flex-none items-center justify-center rounded-xl bg-primary text-[17px] font-bold text-white shadow-[var(--elev-2)]">A</span>
-      {collapsed ? null : <span className="text-[17px] font-bold tracking-tight text-foreground">Automora</span>}
+      <span aria-hidden="true" className="inline-flex size-9 flex-none items-center justify-center rounded-xl bg-[#94e7c1] text-[19px] font-bold text-[#123e33] shadow-[var(--elev-2)]">A</span>
+      {collapsed ? null : <span className="text-[19px] font-semibold tracking-tight text-white">Automora</span>}
     </Link>
   );
 }
@@ -120,7 +109,7 @@ function SidebarNav({
       <div className="flex flex-col gap-4">
         {groups.map((g) => (
           <div key={g.name}>
-            {collapsed ? <div className="mx-3 mb-1 h-px bg-border" /> : <p className="m-0 mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{g.name}</p>}
+            {collapsed ? <div className="mx-3 mb-1 h-px bg-white/20" /> : <p className="m-0 mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98b9b2]">{g.name}</p>}
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {g.items.map((i) => (
                 <NavRow key={i.href} item={i} pathname={pathname} params={params} collapsed={collapsed} onNavigate={onNavigate} />
@@ -130,7 +119,7 @@ function SidebarNav({
         ))}
       </div>
       {settings ? (
-        <ul className="m-0 list-none border-t border-border p-0 pt-3">
+        <ul className="m-0 list-none border-t border-white/15 p-0 pt-3">
           <NavRow item={settings} pathname={pathname} params={params} collapsed={collapsed} onNavigate={onNavigate} />
         </ul>
       ) : null}
@@ -195,11 +184,11 @@ export function AppShell({
         Skip to content
       </a>
 
-      {/* Desktop sidebar: 248px, or a 76px icon rail when collapsed */}
+      {/* Desktop sidebar: 224px, or a 76px icon rail when collapsed */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-surface p-3 lg:flex",
-          collapsed ? "w-[76px]" : "w-[248px]",
+          "sticky top-0 hidden h-screen shrink-0 flex-col gap-7 overflow-y-auto bg-[#102f2c] p-3 pt-4 text-white lg:flex",
+          collapsed ? "w-[76px]" : "w-[224px]",
         )}
       >
         <div className={cn("flex min-h-10 items-center", collapsed ? "flex-col gap-2" : "justify-between px-1")}>
@@ -209,7 +198,7 @@ export function AppShell({
             onClick={toggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-pressed={collapsed}
-            className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-background hover:text-foreground"
+            className="flex size-8 items-center justify-center rounded-lg text-[#bdd6cf] hover:bg-white/10 hover:text-white"
           >
             <Icon name="panel" size={17} />
           </button>
@@ -221,10 +210,10 @@ export function AppShell({
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto bg-surface p-3">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-[#102f2c] p-3 text-white">
             <div className="flex min-h-11 items-center justify-between px-1">
               <Brand collapsed={false} />
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="flex size-10 items-center justify-center rounded-lg hover:bg-background">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="flex size-10 items-center justify-center rounded-lg hover:bg-white/10">
                 <Icon name="close" />
               </button>
             </div>
@@ -234,7 +223,7 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface px-3 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface px-3 sm:px-6">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -252,12 +241,12 @@ export function AppShell({
               type="search"
               aria-label="Search"
               placeholder="Search projects, tasks, documents..."
-              className="h-10 w-full rounded-full border border-transparent bg-background pl-10 pr-4 text-sm placeholder:text-muted focus:border-primary focus:bg-surface"
+              className="h-10 w-full rounded-lg border border-transparent bg-background pl-10 pr-4 text-sm placeholder:text-muted focus:border-primary focus:bg-surface"
             />
           </form>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            {quickTask ? <QuickTaskButton actions={quickTask} /> : null}
+            {quickTask && pathname !== "/tasks" ? <QuickTaskButton actions={quickTask} /> : null}
             <Link href="/notifications" className="relative flex size-10 items-center justify-center rounded-full text-body hover:bg-background">
               <Icon name="bell" size={19} />
               <span className="sr-only">Notifications{unread > 0 ? `, ${unread} unread` : ""}</span>
@@ -279,7 +268,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-3 pb-10 pt-5 sm:px-8">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-3 pb-10 pt-6 sm:px-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1320px]">{children}</div>
         </main>
       </div>

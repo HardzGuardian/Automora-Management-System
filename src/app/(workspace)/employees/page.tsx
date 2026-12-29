@@ -18,15 +18,6 @@ export const metadata = { title: "Employees" };
 const PAGE_SIZE = 20;
 const STATUSES = ["Active", "Inactive", "Suspended"] as const;
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="m-0 mt-0.5 break-words text-sm text-foreground">{children}</dd>
-    </div>
-  );
-}
-
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; status?: string; department?: string; sort?: string; dir?: string }> }) {
   const actor = await requireActor();
   if (!can(actor, "employees.read")) {
@@ -74,7 +65,6 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
           </form>
         }
         crumbs={[{ label: "Employees" }]}
-        description={<>Everyone in the company, the teams they are on and the work they hold. Open a person to see their details.</>}
         actions={
           <>
             {can(actor, "employees.create") ? (
@@ -123,9 +113,9 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
               const w = work.get(e.id) ?? { teams: [], openTasks: 0, totalTasks: 0 };
               const teamLine = w.teams.length === 0 ? "No team yet" : w.teams.map((t) => t.team + (t.role === "lead" ? " (lead)" : "")).join(", ");
               return (
-                <li key={e.id} className="flex items-start gap-2 pr-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
+                <li key={e.id} className="flex items-start gap-2 pr-4 overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-primary/40">
                   <div className="relative min-w-0 flex-1">
-                    <div className="relative grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto_auto] items-start gap-x-4 gap-y-1 py-[18px] pl-6 max-md:grid-cols-[minmax(0,1fr)_auto_auto] pr-12 hover:bg-primary-soft">
+                    <div className="relative grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto_auto] items-start gap-x-4 gap-y-1 py-[18px] pl-6 max-md:grid-cols-[minmax(0,1fr)_auto_auto] pr-5 hover:bg-primary-soft">
                       <span className="min-w-0">
                         <span className="block font-semibold text-foreground"><Link href={`/employees/${e.id}`} className="after:absolute after:inset-0 hover:underline">{e.fullName}</Link></span>
                         <span className="mt-0.5 block truncate text-xs text-muted">{e.workEmail}</span>
@@ -135,44 +125,6 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                       <span className="whitespace-nowrap text-xs tabular-nums text-muted max-md:hidden">{w.openTasks} open</span>
                       <StatusBadge status={e.employmentStatus} />
                     </div>
-                    <details className="group">
-                    <summary className="absolute right-0 top-3 flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-primary-soft">
-                      <span className="sr-only">Toggle preview for {e.fullName}</span>
-                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="mt-0.5 relative z-10 text-body transition-transform group-open:rotate-180" />
-                    </summary>
-                    <div className="mb-4 ml-6 rounded-lg border border-border bg-background px-5 py-4">
-                      <dl className="m-0 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <Fact label="Employee code">{e.employeeCode}</Fact>
-                        <Fact label="Designation">{e.designation ?? "—"}</Fact>
-                        <Fact label="Employment type">{e.employmentType}</Fact>
-                        <Fact label="Phone">{e.phone ?? "—"}</Fact>
-                        <Fact label="Joined">{e.joiningDate ?? "—"}</Fact>
-                        <Fact label="Sign-in">{e.hasAccount ? "Has an account" : "Not invited yet"}</Fact>
-                        <Fact label="Tasks">{w.totalTasks === 0 ? "None" : `${w.totalTasks} (${w.openTasks} open)`}</Fact>
-                        <div className="sm:col-span-2">
-                          <Fact label="Teams">
-                            {w.teams.length === 0 ? (
-                              <span className="text-muted">Not on a team. Add them from the Team tab.</span>
-                            ) : (
-                              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                                {w.teams.map((t) => (
-                                  <li key={t.teamId} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary-ink">
-                                    {t.team} · {t.department}
-                                    {t.role === "lead" ? " · Lead" : ""}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </Fact>
-                        </div>
-                      </dl>
-                      <p className="mb-0 mt-4 text-sm">
-                        <Link href={`/employees/${e.id}`} className="font-medium text-primary-ink hover:text-primary-hover">
-                          Open full profile
-                        </Link>
-                      </p>
-                    </div>
-                    </details>
                   </div>
                   {canEdit ? (
                     <Link href={`/employees/${e.id}/edit`} aria-label={`Edit ${e.fullName}`} className={buttonClass("secondary", "mt-3 min-h-9 px-3 text-xs")}>

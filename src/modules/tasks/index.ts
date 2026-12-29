@@ -1,3 +1,4 @@
+export { calendarWork } from "./calendar";
 export { archiveTask, createTask, getTask, logActualHours, unarchiveTask, updateTask } from "./service";
 export { logTaskActivity } from "./core";
 export { assignTask, reassignTask, setTaskAssignee, unassignTask } from "./assignees";

@@ -110,11 +110,9 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
                 title={`Archive ${expense.expenseCode}?`}
                 description="It leaves the expense list and reports. The record and its history stay on file."
                 confirmLabel="Archive expense"
-                formClassName="flex flex-col gap-2"
+                askReason
               >
                 <input type="hidden" name="expenseId" value={expense.id} />
-                <label className="sr-only" htmlFor="archive-reason">Reason</label>
-                <input id="archive-reason" name="reason" maxLength={300} placeholder="Reason (optional)" className="min-h-10 rounded-md border border-field bg-surface px-3 text-sm" />
               </ConfirmForm>
             </Section>
           )}

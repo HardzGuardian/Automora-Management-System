@@ -64,7 +64,7 @@ test("employee: adds a task to their own project (to themselves, then to a teamm
 
   // Inline form on the project's Tasks tab.
   await page.goto("/projects");
-  await page.getByRole("link", { name: "Open project details" }).first().click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await expect(page.getByText("Only admins create and assign tasks")).toHaveCount(0);
   await page.getByPlaceholder("Add a task to this project").fill("Prepare handover notes");
   await expect(page.getByLabel("Assign new task to")).toHaveValue(/.+/); // defaults to themselves

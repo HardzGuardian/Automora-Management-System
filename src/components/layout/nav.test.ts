@@ -12,7 +12,7 @@ describe("visibleNav", () => {
   });
 
   it("shows a plain employee the universal screens only", () => {
-    expect(labels([])).toEqual(["Dashboard", "Projects", "Tasks", "Documents", "Team"]);
+    expect(labels([])).toEqual(["Dashboard", "Projects", "Tasks", "Calendar", "Documents", "Team"]);
     expect(visibleNav(new Set()).settings).toBeNull();
   });
 

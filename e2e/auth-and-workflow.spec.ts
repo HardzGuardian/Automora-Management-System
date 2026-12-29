@@ -21,7 +21,7 @@ test.describe("authentication", () => {
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Finance" })).toBeVisible();
     await page.getByRole("link", { name: /My account/ }).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("region", {name:"Control panel"}).getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 });
@@ -54,6 +54,7 @@ test.describe("permission-aware navigation and access", () => {
     await expect(page.getByRole("link", { name: "Design homepage" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Set up hosting" })).toHaveCount(0);
     await page.goto("/projects");
+    await page.getByRole("link", {name:"Northwind Website", exact:true}).click();
     await expect(page.getByRole("link", { name: "Design homepage" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Fix login bug" })).toBeVisible();
     // Tasks that belong to other people in the same project are not on an employee's page.
@@ -94,7 +95,7 @@ test.describe("workflow: client → project → task", () => {
 
     // A project task is shown under its project (and, with its project name, in All Tasks).
     await page.goto("/projects");
-    await page.locator("details", { hasText: `E2E Project ${unique}` }).evaluate((d) => d.setAttribute("open", ""));
+    await page.getByRole("link", { name: `E2E Project ${unique}`, exact: true }).click();
     const row = page.getByRole("row", { name: new RegExp(`E2E Task ${unique}`) });
     await expect(row).toBeVisible();
     await expect(row).toContainText("Ravi Employee");

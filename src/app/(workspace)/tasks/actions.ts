@@ -60,9 +60,13 @@ export async function assignAction(fd: FormData): Promise<void> {
 export async function archiveTaskAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
   const id = uuid.parse(fd.get("id"));
-  await flashed(() => archiveTask(actor, id));
+  await flashed(() => archiveTask(actor, id), "Task moved to the recycle bin.");
   revalidatePath("/tasks");
-  redirect("/tasks");
+  revalidatePath("/calendar");
+  revalidatePath("/dashboard");
+  revalidatePath("/settings/recycle-bin");
+  const back = str(fd.get("returnTo"));
+  redirect(back.startsWith("/tasks?") ? back : "/tasks");
 }
 
 
@@ -155,11 +159,13 @@ export async function bulkTasksAction(fd: FormData): Promise<void> {
     const { succeeded, failed } = r.data;
     const first = r.data.results.find((x) => !x.ok);
     await setFlash(
-      failed === 0 ? `${succeeded} task${succeeded === 1 ? "" : "s"} updated.` : `${succeeded} updated, ${failed} failed${first && !first.ok ? `: ${first.error.message}` : ""}`,
+      failed === 0 ? `${succeeded} task${succeeded === 1 ? "" : "s"} ${op === "archive" ? "moved to the recycle bin" : "updated"}.` : `${succeeded} updated, ${failed} failed${first && !first.ok ? `: ${first.error.message}` : ""}`,
       failed === 0 ? "success" : "error",
     );
   }
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/calendar");
+  revalidatePath("/settings/recycle-bin");
   redirect(returnTo);
 }

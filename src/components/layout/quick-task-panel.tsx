@@ -25,7 +25,7 @@ type Form = QuickTaskForm;
 const EMPTY: Form = { title: "", projectId: "", assigneeIds: [], dueDate: "", priority: "Medium" };
 
 /** Admin shortcut from the top bar: a right-hand panel that makes one task without leaving the page. */
-export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
+export function QuickTaskButton({ actions, showLabel }: { actions: QuickTaskActions; showLabel?: boolean }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
   const [options, setOptions] = useState<QuickTaskOptions | null>(null);
@@ -85,7 +85,7 @@ export function QuickTaskButton({ actions }: { actions: QuickTaskActions }) {
     <>
       <button type="button" onClick={open} className={cn(buttonClass("primary"), "min-h-10 gap-1.5 rounded-full px-3 sm:px-4")}>
         <Icon name="plus" size={17} strokeWidth={2.4} />
-        <span className="sr-only sm:not-sr-only">New task</span>
+        <span className={showLabel ? undefined : "sr-only sm:not-sr-only"}>New task</span>
       </button>
 
       <dialog

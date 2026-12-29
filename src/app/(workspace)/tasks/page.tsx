@@ -1,3 +1,5 @@
+import { ConfirmForm } from "@/components/ui/confirm-dialog";
+import { archiveTaskAction } from "./actions";
 import { QuickTaskButton } from "@/components/layout/quick-task-panel";
 import { createQuickTaskAction, loadQuickTaskOptions } from "../quick-task-actions";
 import Link from "next/link";
@@ -20,7 +22,7 @@ import { listEmployees } from "@/modules/employees";
 import { listProjects } from "@/modules/projects";
 import { listTasks, rowControls, type ListTasksInput, type TaskDTO } from "@/modules/tasks";
 import { projectTaskAssigneeAction, projectTaskStatusAction, toggleTaskDoneAction } from "../projects/actions";
-import { bulkTasksAction } from "./actions";
+import { BulkBar } from "./_components/bulk-bar";
 import { SelectAll } from "./_components/select-all";
 import { TaskBoard, type BoardCard } from "./_components/task-board";
 import { TaskCalendar } from "./_components/task-calendar";
@@ -98,6 +100,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
   const canAssign = can(actor, "tasks.assign");
+  const canDelete = can(actor, "tasks.archive") && show !== "archived";
   const canBulk = can(actor, "tasks.bulk");
   const [peopleRows, projectRows] = await Promise.all([
     can(actor, "employees.read") ? listEmployees(actor, { pageSize: 100, status: "Active" }).then((r) => r.rows).catch(() => []) : Promise.resolve([]),
@@ -136,7 +139,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     can(actor, "tasks.archive") ? listTasks(actor, { ...filters, view: "all", archivedOnly: true, pageSize: 1 }) : Promise.resolve({ rows: [], total: 0 }),
   ]);
   const counts: Record<Show, number> = { all: nAll.total, mine: nMine.total, overdue: nOverdue.total, archived: nArchived.total };
-  const rows = list.rows;
+  const rows = [...list.rows];
+  if (layout === "calendar") {
+    for (let next = 2; next <= Math.ceil(list.total / pageSize); next++) {
+      const more = await listTasks(actor, { ...base, overdue: show === "overdue" || undefined, archivedOnly: show === "archived", sort: sort.key, dir: "dir" in sort ? sort.dir : "asc", page: next, pageSize });
+      rows.push(...more.rows);
+    }
+  }
   const pages = Math.max(1, Math.ceil(list.total / pageSize));
 
   const returnTo = href(sp, {});
@@ -155,14 +164,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const facets = facetDefs.map((f) => ({ label: f.label, value: f.value, removeHref: href(sp, { [f.key]: undefined, page: undefined }) }));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="task-workspace flex flex-col gap-3">
       {filters.status && <div className="text-sm">{sp.focus === "open" ? "Open tasks" : filters.status[0]} {filters.completedFrom && ` · ${filters.completedFrom} – ${filters.completedTo}`} {from && to && ` · Due ${from} – ${to}`} <Link className="underline" href="/tasks">Clear filters</Link></div>}
       <ControlPanel
         crumbs={[{ label: personal ? "My tasks" : "Tasks" }]}
         description={personal ? "Your tasks across all projects." : undefined}
         actions={
           can(actor, "tasks.create") && canAssign ? (
-            <QuickTaskButton actions={{ create: createQuickTaskAction, load: loadQuickTaskOptions }} />
+            <QuickTaskButton showLabel actions={{ create: createQuickTaskAction, load: loadQuickTaskOptions }} />
           ) : can(actor, "tasks.create") || can(actor, "tasks.create.in_project") ? (
             <Link href="/tasks/new" className={buttonClass("primary", "min-h-9 px-3.5")}>
               New<span className="sr-only"> task</span>
@@ -187,13 +196,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               label="Filter tasks"
               pills={SHOWS.filter((s) => (personal ? s.key === "mine" || s.key === "overdue" : s.key !== "archived" || can(actor, "tasks.archive"))).map((s) => ({ label: s.label, href: href(sp, { show: s.key, page: undefined }), count: counts[s.key], active: show === s.key }))}
             />
-            <details className="group relative">
+            <details className="task-filters group relative ml-auto">
               <summary className={cn(buttonClass("secondary", "min-h-8 cursor-pointer list-none gap-1.5 px-3 text-[13px]"), facets.length > 0 && "border-primary/40 text-primary-ink")}>
                 <Icon name="filter" size={15} />
                 Filters{facets.length > 0 ? ` (${facets.length})` : ""}
                 <Icon name="chevronDown" size={14} className="transition-transform group-open:rotate-180" />
               </summary>
-              <div className="absolute right-0 z-20 mt-1.5 w-[min(560px,92vw)] rounded-xl border border-border bg-surface p-4 shadow-[var(--elev-3)]">
+              <div className="absolute right-0 z-20 mt-1.5 w-[min(480px,92vw)] rounded-xl border border-border bg-surface p-4 shadow-[var(--elev-3)]">
                 <AutoForm debounceInputs label="Task filters" className="grid gap-3 sm:grid-cols-2">
                   {(["focus", "start", "end", "show", "layout", "month", "q"] as const)
                     .filter((k) => sp[k])
@@ -292,7 +301,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         views={
           <ViewSwitcher
             label="Layout"
-            items={LAYOUTS.map((l) => ({ key: l.key, label: l.label, icon: l.key === "board" ? "kanban" : l.key === "calendar" ? "calendar" : "list", href: href(sp, { layout: l.key, page: undefined }), active: l.key === layout }))}
+            items={LAYOUTS.map((l) => ({ key: l.key, label: l.label, icon: l.key === "board" ? "kanban" : l.key === "calendar" ? "calendar" : "list", href: l.key === "calendar" && !filtersActive && !sp.focus && !sp.show ? "/calendar" : href(sp, { layout: l.key, page: undefined }), active: l.key === layout }))}
           />
         }
       />
@@ -326,43 +335,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="group/list flex flex-col gap-4">
           {canBulk && rows.length > 0 && show !== "archived" ? (
-            <form id="bulk-form" action={bulkTasksAction} aria-label="Bulk actions" className="hidden flex-wrap items-center gap-2 rounded-2xl border border-primary/30 bg-primary-soft px-4 py-3 text-sm group-has-[input[name=taskId]:checked]/list:flex">
-              <input type="hidden" name="returnTo" value={returnTo} />
-              <span className="font-medium">With ticked tasks:</span>
-              <select name="op" aria-label="Bulk action" defaultValue="status" className="h-9 rounded-md border border-field bg-surface px-2">
-                <option value="status">Set status</option>
-                {canAssign ? <option value="assign">Add assignee</option> : null}
-                {can(actor, "tasks.archive") ? <option value="archive">Delete (move to archive)</option> : null}
-              </select>
-              <select name="status" aria-label="New status" className="h-9 rounded-md border border-field bg-surface px-2">
-                {Object.entries(LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-              {canAssign && personOptions.length > 0 ? (
-                <select name="employeeId" aria-label="Person to add" className="h-9 rounded-md border border-field bg-surface px-2">
-                  {personOptions.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-              <button type="submit" className={buttonClass("secondary")}>
-                Apply
-              </button>
-              <span className="text-xs text-muted">Status applies to Set status; person to Add assignee.</span>
-            </form>
+            <BulkBar returnTo={returnTo} people={canAssign ? personOptions : []} statuses={LABEL} canDelete={can(actor, "tasks.archive")} />
           ) : null}
-          <section aria-label="Tasks" tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface">
+          <section aria-label="Tasks" tabIndex={0} className="work-list-frame overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--elev-1)]">
             {rows.length === 0 ? (
               <p className="px-5 py-10 text-center text-muted">{filtersActive ? "No tasks match these filters." : "No tasks here yet."}</p>
             ) : (
-              <table className="w-full min-w-[900px] border-collapse text-sm">
+              <table className="work-list w-full border-collapse text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-muted">
+                  <tr className="bg-background text-left text-xs text-muted">
                     {canBulk && show !== "archived" ? (
                       <th scope="col" className="w-10 py-3 pl-4">
                         <SelectAll />
@@ -372,11 +353,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                       <span className="sr-only">Done</span>
                     </th>
                     <th scope="col" className="p-3 font-medium">Task</th>
-                    <th scope="col" className="p-3 font-medium">Project</th>
                     <th scope="col" className="p-3 font-medium">Priority</th>
                     {personal ? null : <th scope="col" className="p-3 font-medium">Assigned to</th>}
-                    <th scope="col" className="p-3 font-medium">Due</th>
+                    <th scope="col" className="p-3 font-medium">Due date</th>
                     <th scope="col" className="py-3 pl-3 pr-5 font-medium">Status</th>
+                    {canDelete && <th scope="col" className="pr-4 text-right font-medium"><span className="sr-only">Actions</span></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -388,13 +369,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     const statusOptions = ctl.statuses.map((s) => ({ value: s, label: LABEL[s] ?? s }));
                     const single = t.assignees.length <= 1;
                     return (
-                      <tr key={t.id} className="border-t border-border">
+                      <tr key={t.id} className="border-t border-border hover:bg-background has-[input:checked]:bg-primary-soft/50">
                         {canBulk && show !== "archived" ? (
-                          <td className="py-2.5 pl-4">
+                          <td data-cell="select" className="py-2.5 pl-4">
                             <input type="checkbox" form="bulk-form" name="taskId" value={t.id} aria-label={`Select ${t.title}`} className="size-4" />
                           </td>
                         ) : null}
-                        <td className="py-1.5 pl-2 pr-2">
+                        <td data-cell="done" className="py-1.5 pl-2 pr-2">
                           {ctl.canToggle ? (
                             <form action={toggleTaskDoneAction}>
                               <input type="hidden" name="taskId" value={t.id} />
@@ -413,24 +394,25 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5">
-                          <Link href={`/tasks/${t.id}`} className={cn("font-medium hover:text-primary-ink", done ? "text-muted line-through" : "text-foreground")}>
+                        <td data-cell="title" className="px-3 py-2.5">
+                          <Link href={`/tasks/${t.id}`} className={cn("font-semibold hover:text-primary-ink", done ? "text-muted line-through" : "text-foreground")}>
                             {t.title}
                           </Link>
-                          <div className="text-xs text-muted">{t.taskCode}</div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                            <span>{t.taskCode}</span>
+                            {t.projectId && <><span aria-hidden="true">·</span>
+                              <Link href={`/projects/${t.projectId}`} className="hover:text-primary-ink hover:underline">{projectName.get(t.projectId) ?? "Project"}</Link>
+                            </>}
+                          </div>
                         </td>
-                        <td className="px-3 py-2.5 text-body">
-                          {t.projectId ? (
-                            <Link href={`/projects/${t.projectId}`} className="hover:text-primary-ink">
-                              {projectName.get(t.projectId) ?? "Project"}
-                            </Link>
-                          ) : (
-                            <span className="text-muted">Individual</span>
-                          )}
+                        <td data-cell="priority" className="px-3 py-2.5">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span aria-hidden="true" className={cn("size-2 rounded-full", t.priority === "Critical" ? "bg-danger" : t.priority === "High" ? "bg-orange-500" : t.priority === "Medium" ? "bg-amber-400" : "bg-slate-400")} />
+                            <Priority value={t.priority} />
+                          </span>
                         </td>
-                        <td className="px-3 py-2.5"><Priority value={t.priority} /></td>
                         {personal ? null : (
-                          <td className="px-3 py-2.5">
+                          <td data-cell="person" className="px-3 py-2.5">
                             {canAssign && personOptions.length > 0 && single && !t.archived ? (
                               <AutoSubmitSelect
                                 action={projectTaskAssigneeAction}
@@ -439,15 +421,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                                 label={`Assigned to for ${t.title}`}
                                 hidden={{ taskId: t.id, returnTo }}
                                 options={[...(t.assignees[0] ? [] : [{ value: "", label: "Unassigned" }]), ...personOptions]}
-                                className="w-[140px] border-field bg-surface text-foreground"
+                                className="min-w-0! w-36 border-transparent hover:border-field bg-transparent text-foreground"
                               />
                             ) : (
                               canAssign && !single && !t.archived ? <Link className="text-primary-ink underline" href={`/tasks/${t.id}#assignees`}>Edit assignees ({t.assignees.length})</Link> : <span title={whoText(t)}>{t.assignees.length > 1 ? `${t.assignees[0].fullName} +${t.assignees.length - 1}` : whoText(t)}</span>
                             )}
                           </td>
                         )}
-                        <td className={cn("px-3 py-2.5 tabular-nums", late ? "text-danger" : "text-body")}>{t.dueDate ?? "—"}</td>
-                        <td className="py-2.5 pl-3 pr-5">
+                        <td data-cell="due" className={cn("px-3 py-2.5 tabular-nums", late ? "text-danger" : "text-body")}>{t.dueDate ? new Date(t.dueDate + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(t.dueDate.slice(0,4) === today.slice(0,4) ? {} : {year:"numeric"}), timeZone:"UTC" }) : "No date"}{late && <span className="block text-xs font-medium">Overdue</span>}</td>
+                        <td data-cell="status" className="py-2.5 pl-3 pr-5">
                           {statusOptions.length > 1 ? (
                             <div className="flex items-center gap-2">
                               <AutoSubmitSelect
@@ -457,14 +439,21 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                                 label={`Status for ${t.title}`}
                                 hidden={{ taskId: t.id, returnTo }}
                                 options={statusOptions}
-                                className={cn("h-[34px]! rounded-full border-transparent px-2 text-xs font-medium", TONE_CLASS[v.tone])}
+                                className={cn("h-8! min-h-8! min-w-0! w-32 rounded-lg border-transparent px-2 text-xs font-medium", TONE_CLASS[v.tone])}
                               />
-                              {late ? <span className="text-xs font-semibold text-danger">Overdue</span> : null}
                             </div>
                           ) : (
                             <StatusBadge status={t.status} overdue={late} />
                           )}
                         </td>
+                        {canDelete && <td data-cell="delete" className="pr-3 text-right">
+                          <ConfirmForm action={archiveTaskAction} label={<>Delete<span className="sr-only"> {t.title}</span></>}
+                            title={`Delete “${t.title}”?`} description="The task, files and history will be kept in the recycle bin."
+                            confirmLabel="Delete task" triggerClassName="min-h-9! px-2! text-xs! text-danger! bg-transparent! border-transparent! shadow-none! hover:bg-danger/10!">
+                            <input type="hidden" name="id" value={t.id} />
+                            <input type="hidden" name="returnTo" value={returnTo} />
+                          </ConfirmForm>
+                        </td>}
                       </tr>
                     );
                   })}
@@ -472,7 +461,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               </table>
             )}
           </section>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className={pages > 1 ? "flex items-center" : "hidden"}>
             <p className="m-0 text-xs text-muted">
               {list.total === 0 ? "" : `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + rows.length} of ${list.total}`}
             </p>

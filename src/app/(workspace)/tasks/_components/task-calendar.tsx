@@ -35,7 +35,7 @@ export function TaskCalendar({
 
   return (
     <section aria-label={`Calendar, ${title}`} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="m-0 text-lg font-semibold">{title}</h2>
         <nav aria-label="Month" className="flex items-center gap-2 text-sm">
           <Link href={prevHref} className={navCls}>
@@ -63,7 +63,7 @@ export function TaskCalendar({
               <div key={i} className={cn("min-h-28 border-b border-r border-border p-1.5 text-xs", !day && "bg-background/60", key === today && "bg-primary-soft/40")}>
                 {day ? <div className={cn("mb-1 font-medium tabular-nums", key === today ? "text-primary-ink" : "text-muted")}>{day}</div> : null}
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                  {list.slice(0, 4).map((t) => (
+                  {list.map((t) => (
                     <li key={t.id}>
                       <Link
                         href={`/tasks/${t.id}`}
@@ -77,7 +77,6 @@ export function TaskCalendar({
                       </Link>
                     </li>
                   ))}
-                  {list.length > 4 ? <li className="px-1 text-muted">+{list.length - 4} more</li> : null}
                 </ul>
               </div>
             );

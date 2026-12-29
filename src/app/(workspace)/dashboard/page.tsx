@@ -135,7 +135,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         description={
           <>
             {greeting}
-            {first ? `, ${first}` : ""}. {SUBTITLE[dash.audience]} Period: {dash.range.from} to {dash.range.to}. Counts are as of {dash.range.today} unless marked &ldquo;period total&rdquo;.
+            {first ? `, ${first}` : ""}. {SUBTITLE[dash.audience]} {dash.range.preset === "custom" ? `${dash.range.from} – ${dash.range.to}` : ""}
           </>
         }
         aside={<RangeFilter preset={dash.range.preset} from={dash.range.from} to={dash.range.to} error={rangeError} />}
@@ -176,7 +176,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             icon="overdue"
             tone="danger"
             href={overdueHref}
-            hint={c.overdueTasks > 0 ? "Past their due date. Open the list to catch up." : "Nothing is late. Nice work."}
+            hint={c.overdueTasks > 0 ? "Past their due date." : "All caught up."}
           />
           <HeroStat label="Due in next 7 days" value={c.dueNext7Days} icon="pending" tone="warning" href={drill(`focus=open&from=${dash.range.today}&to=${addDays(dash.range.today, 7)}`)} hint="Coming up this week." />
           <HeroStat label="Open tasks" value={c.openTasks} icon="tasks" tone="info" href={drill("focus=open")} hint={`${c.inProgressTasks} in progress right now.`} />
@@ -216,7 +216,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                           <div className="text-xs text-muted">{t.taskCode}</div>
                         </td>
                         <td className="px-3 py-3 text-body">{t.projectName ?? "—"}</td>
-                        <td className={t.late ? "px-3 py-3 tabular-nums text-danger" : "px-3 py-3 tabular-nums text-body"}>{t.dueDate}</td>
+                        <td className={t.late ? "px-3 py-3 tabular-nums text-danger" : "px-3 py-3 tabular-nums text-body"}><span className="whitespace-nowrap">{new Date(t.dueDate+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})}</span></td>
                         <td className="py-3 pl-3 pr-5">
                           <StatusBadge status={t.status} overdue={t.late} />
                         </td>

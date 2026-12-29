@@ -19,7 +19,7 @@ test("employee: no controls that would only fail, and clean no-access pages for 
   await expect(page.getByLabel(/Assigned to for/)).toHaveCount(0);
   // Same rules for a task inside a project.
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await expect(page.getByLabel("Status for Design homepage")).toBeVisible();
   await expect(page.getByRole("button", { name: "Complete Design homepage" })).toHaveCount(0);
 
@@ -65,8 +65,7 @@ test("admin: edit a task, archive it, find it under Archived and restore it", as
 test("admin: a project can be completed, reopened, archived and restored", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   const status = () => page.locator("summary[aria-label^='Project status']");
   const pick = async (name: string) => {
     const menu = page.locator("details:has(summary[aria-label^='Project status'])");
@@ -85,8 +84,7 @@ test("admin: a project can be completed, reopened, archived and restored", async
   await page.getByRole("dialog").getByRole("button", { name: "Delete project" }).click();
   await page.waitForTimeout(800);
   await page.goto("/projects?status=Archived");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await pick("Restore project");
   await expect(status()).toHaveAttribute("aria-label", /Active/);
 });
@@ -94,8 +92,7 @@ test("admin: a project can be completed, reopened, archived and restored", async
 test("documents are searchable from the search box", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await page.getByRole("group", { name: "Project sections and actions" }).getByRole("link", { name: /^Documents/ }).click();
   await page.setInputFiles("#p-file", { name: "Searchable-brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\nx\n%%EOF\n") });
   await expect(page.getByText("Searchable-brief.pdf uploaded.")).toBeVisible();
@@ -127,7 +124,7 @@ test("account: the new password must differ from the current one", async ({ page
 test("employee: log time on their own task from the task page", async ({ page }) => {
   await login(page, EMPLOYEE);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await page.getByRole("link", { name: "Design homepage" }).click();
   await page.locator("#log-hours").fill("3.5");
   await page.getByRole("button", { name: "Save hours" }).click();
@@ -186,11 +183,11 @@ test("employees tab: teams and tasks per person, Edit opens a modal and saves", 
   await page.goto("/employees");
   const row = page.getByRole("region", { name: "Employees" }).locator("li", { hasText: "Ravi Employee" });
   await expect(row).toContainText("Team A");
-  await row.locator("summary").press("Enter");
-  await expect(row).toContainText("Employee code");
-  await expect(row).toContainText(/open\)/);
+  await expect(row.locator("summary")).toHaveCount(0);
+  await expect(row.getByRole("link", { name: "Ravi Employee", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Edit Ravi Employee" }).click();
   const d = page.getByRole("dialog", { name: "Create" });
+  await expect(d.getByRole("region", { name: "Account status" }).getByRole("button", { name: "Delete", exact: true })).toBeVisible();
   await expect(d.getByLabel("Full name")).toHaveValue("Ravi Employee");
   await d.getByLabel("Designation").fill("Senior Developer");
   await d.getByRole("button", { name: "Save employee" }).click();

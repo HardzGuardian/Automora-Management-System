@@ -8,7 +8,7 @@ import { addCommentAction, uploadAttachmentAction, type CollabState } from "../c
 
 const initial: CollabState = {};
 
-export function CommentForm({ taskId }: { taskId: string }) {
+export function CommentForm({ taskId, report = false }: { taskId: string; report?: boolean }) {
   const [state, action, pending] = useActionState(addCommentAction, initial);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -18,10 +18,12 @@ export function CommentForm({ taskId }: { taskId: string }) {
     <form ref={ref} action={action} className="flex w-full max-w-xl flex-col gap-3">
       <input type="hidden" name="taskId" value={taskId} />
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
-      <Field id={`comment-${taskId}`} label="Add a comment" hint="Up to 4000 characters.">
+      {report && state.ok && <p role="status">Update posted.</p>}
+      <Field id={`comment-${taskId}`} label={report ? "Work report or comment" : "Add a comment"} hint={report ? "Shared with everyone who can view this task." : "Up to 4000 characters."}>
         <textarea
           id={`comment-${taskId}`}
           name="body"
+          placeholder={report ? "What did you finish? What’s next?" : undefined}
           required
           rows={3}
           maxLength={4000}
@@ -31,7 +33,7 @@ export function CommentForm({ taskId }: { taskId: string }) {
       </Field>
       <div>
         <button type="submit" disabled={pending} className={buttonClass("secondary")}>
-          {pending ? "Posting…" : "Post comment"}
+          {pending ? "Posting…" : report ? "Post update" : "Post comment"}
         </button>
       </div>
     </form>
@@ -48,6 +50,7 @@ export function UploadForm({ taskId }: { taskId: string }) {
     <form ref={ref} action={action} className="flex w-full max-w-xl flex-col gap-3">
       <input type="hidden" name="taskId" value={taskId} />
       {state.error ? <Alert tone="error">{state.error}</Alert> : null}
+      {state.ok && <p role="status">Document uploaded.</p>}
       <Field id={`file-${taskId}`} label="Add task document" hint="pdf, png, jpg, docx, xlsx, pptx, csv or txt, up to 10 MB.">
         <input
           id={`file-${taskId}`}

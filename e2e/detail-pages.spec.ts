@@ -51,7 +51,7 @@ test("client page shows the client's projects first; a project opens its unpaid 
 test("a project is only shown under its own client", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/projects");
-  await page.getByRole("link", { name: "Open project details" }).first().click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   const projectId = page.url().match(/\/projects\/([0-9a-f-]{36})/)?.[1] ?? "";
   const res = await page.goto(`/clients/00000000-0000-4000-8000-000000000000/projects/${projectId}`);
   expect(res?.status()).toBe(404);
@@ -60,8 +60,7 @@ test("a project is only shown under its own client", async ({ page }) => {
 test("project page lists its invoices, receipts and expenses", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
   const tabs = page.getByRole("group", { name: "Project sections and actions" });
   for (const label of ["Tasks", "Documents", "Team", "Milestones", "Finance"]) {
@@ -76,8 +75,7 @@ test("project page lists its invoices, receipts and expenses", async ({ page }) 
 test("an employee without finance access sees no finance lists on a project", async ({ page }) => {
   await login(page, EMPLOYEE);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  const link = page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" });
+  const link = page.getByRole("link", { name: "Northwind Website", exact: true });
   if (await link.count()) {
     await link.click();
     await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);

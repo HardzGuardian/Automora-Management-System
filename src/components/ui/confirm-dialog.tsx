@@ -12,6 +12,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
+  askReason = false,
   danger = true,
   onConfirm,
   triggerClassName,
@@ -22,15 +23,20 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  askReason?: boolean;
   danger?: boolean;
   onConfirm: () => void | Promise<void>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const reason = useRef<HTMLTextAreaElement>(null);
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <button type="button" className={buttonClass("secondary", triggerClassName)} onClick={() => ref.current?.showModal()}>
+      <button type="button" className={buttonClass("secondary", triggerClassName)} onClick={() => {
+        if (reason.current) reason.current.value = "";
+        ref.current?.showModal();
+      }}>
         {trigger}
       </button>
       <dialog
@@ -38,11 +44,18 @@ export function ConfirmDialog({
         aria-labelledby={titleId}
         className="m-auto w-[min(28rem,92vw)] rounded-2xl border border-border bg-surface p-0 text-body shadow-[var(--elev-3)] backdrop:bg-black/40"
       >
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4 whitespace-normal p-6 text-left font-normal">
           <h2 id={titleId} className="m-0 text-lg font-semibold text-foreground">
             {title}
           </h2>
           <p className="text-sm text-muted">{description}</p>
+          {askReason && (
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              Reason (optional)
+              <textarea ref={reason} name="reason" maxLength={300} rows={3}
+                className="w-full resize-y rounded-md border border-field bg-surface px-3 py-2 font-normal" />
+            </label>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className={buttonClass("secondary")} onClick={() => ref.current?.close()}>
               Cancel
@@ -78,6 +91,7 @@ export function ConfirmForm({
   title,
   description,
   confirmLabel,
+  askReason = false,
   danger = true,
   triggerClassName,
   formClassName = "inline-flex",
@@ -92,6 +106,7 @@ export function ConfirmForm({
   title: string;
   description: string;
   confirmLabel?: string;
+  askReason?: boolean;
   danger?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -104,6 +119,7 @@ export function ConfirmForm({
         title={title}
         description={description}
         confirmLabel={confirmLabel}
+        askReason={askReason}
         danger={danger}
         onConfirm={() => formRef.current?.requestSubmit()}
       />

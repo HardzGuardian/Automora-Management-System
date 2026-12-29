@@ -38,8 +38,7 @@ test("new project: details, a reference document and a team; the document shows 
 test("a team member sees the project and its document, but cannot upload", async ({ page }) => {
   await login(page, EMPLOYEE);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: /Redesign/ }).first().getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: /Redesign/ }).first().click();
   await page.getByRole("group", { name: "Project sections and actions" }).getByRole("link", { name: /^Documents/ }).click();
   await expect(page.getByText("brief.pdf")).toBeVisible();
   await expect(page.getByText("Only admins can upload or remove documents")).toBeVisible();
@@ -49,8 +48,7 @@ test("a team member sees the project and its document, but cannot upload", async
 test("project tabs: comments are posted, client input is tracked", async ({ page }) => {
   await login(page, ADMIN);
   await page.goto("/projects");
-  await page.locator("details").evaluateAll((all) => all.forEach((d) => d.setAttribute("open", "")));
-  await page.locator("details", { hasText: "Northwind Website" }).getByRole("link", { name: "Open project details" }).click();
+  await page.getByRole("link", { name: "Northwind Website", exact: true }).click();
   const tabs = page.getByRole("group", { name: "Project sections and actions" });
 
   await tabs.getByRole("link", { name: /^Comments/ }).click();

@@ -45,6 +45,7 @@ export const NAV: readonly NavItem[] = [
       { href: "/tasks?show=overdue", label: "Overdue", icon: "overdue" },
     ],
   },
+  { href: "/calendar", label: "Calendar", icon: "calendar", tone: "teal", group: "Workspace" },
   { href: "/documents", label: "Documents", icon: "documents", tone: "slate", group: "Workspace" },
   {
     href: "/clients",

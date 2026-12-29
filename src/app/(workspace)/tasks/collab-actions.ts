@@ -18,6 +18,7 @@ export async function addCommentAction(_prev: CollabState, fd: FormData): Promis
   const r = await flashed(() => addComment(actor, taskId, str(fd.get("body"))));
   if (!r.ok) return { error: r.error.fieldErrors?.body?.[0] ?? r.error.message };
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -26,6 +27,7 @@ export async function editCommentFormAction(fd: FormData): Promise<void> {
   const taskId = uuid.parse(fd.get("taskId"));
   await flashed(() => editComment(actor, uuid.parse(fd.get("commentId")), str(fd.get("body"))));
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/calendar");
 }
 
 export async function deleteCommentAction(fd: FormData): Promise<void> {
@@ -33,6 +35,7 @@ export async function deleteCommentAction(fd: FormData): Promise<void> {
   const taskId = uuid.parse(fd.get("taskId"));
   await flashed(() => deleteComment(actor, uuid.parse(fd.get("commentId"))));
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/calendar");
 }
 
 export async function uploadAttachmentAction(_prev: CollabState, fd: FormData): Promise<CollabState> {
@@ -44,6 +47,7 @@ export async function uploadAttachmentAction(_prev: CollabState, fd: FormData): 
   const r = await flashed(() => attachToTask(actor, taskId, { name: file.name, mime: file.type, bytes }));
   if (!r.ok) return { error: r.error.message };
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -52,4 +56,5 @@ export async function removeAttachmentAction(fd: FormData): Promise<void> {
   const taskId = uuid.parse(fd.get("taskId"));
   await flashed(() => removeAttachment(actor, taskId, uuid.parse(fd.get("attachmentId"))));
   revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/calendar");
 }

@@ -26,7 +26,7 @@ export function SectionCard({
           {title}
           {count !== undefined ? <span className="ml-1.5 font-normal text-muted">({count})</span> : null}
         </h2>
-        {action ? <div className="flex flex-wrap items-center gap-2 text-sm">{action}</div> : null}
+        {action ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">{action}</div> : null}
       </div>
       {children}
     </section>

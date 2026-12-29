@@ -125,8 +125,7 @@ export function CompactPager({ from, to, total, prevHref, nextHref }: { from: nu
 }
 
 /**
- * The strip under the top bar on every screen. Row 1: breadcrumbs (the last one is the page heading) and the
- * search box. Row 2: primary actions on the left; quick filters, pager and view switcher on the right.
+ * Keep the primary action beside the title and group the view controls below it.
  */
 export function ControlPanel({
   crumbs,
@@ -151,14 +150,14 @@ export function ControlPanel({
   views?: ReactNode;
   description?: ReactNode;
 }) {
-  const row2 = actions || filters || pager || views;
+  const row2 = filters || pager || views;
   const area = AREA[crumbs[0]?.label ?? ""];
   return (
-    <section data-control-panel aria-label="Control panel" className="mb-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-[1_1_280px] items-center gap-3.5">
+    <section data-control-panel aria-label="Control panel" className="mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_140px] items-center gap-3">
           {area ? (
-            <span aria-hidden="true" data-area-chip className={cn("inline-flex size-11 flex-none items-center justify-center rounded-xl", area.chip)}>
+            <span aria-hidden="true" data-area-chip className={cn("hidden size-10 flex-none sm:inline-flex items-center justify-center rounded-xl", area.chip)}>
               <Icon name={area.icon} size={22} />
             </span>
           ) : null}
@@ -167,16 +166,15 @@ export function ControlPanel({
             {description ? <p className="m-0 mt-0.5 max-w-3xl text-[13.5px] text-muted">{description}</p> : null}
           </div>
         </div>
-        {search ? <div className="w-full md:w-[min(440px,42%)]">{search}</div> : null}
+        {search ? <div className="order-last w-full min-w-0 md:order-none md:w-[min(360px,38%)]">{search}</div> : null}
+        {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
         {aside ? <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full sm:ml-auto">{aside}</div> : null}
       </div>
       {row2 ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2.5">
+        <div className="mt-5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {filters}
-            {pager}
-            {views}
+            {pager || views ? <div className="ml-auto flex items-center gap-2">{pager}{views}</div> : null}
           </div>
         </div>
       ) : null}
@@ -310,14 +308,16 @@ export function SmartButtons({ items }: { items: SmartItem[] }) {
 /** Odoo's two-column field groups: bold label on the left, value on the right. */
 export function FieldGrid({ items, columns = 2 }: { items: { label: string; value: ReactNode }[]; columns?: 1 | 2 }) {
   return (
-    <dl className={cn("m-0 grid gap-x-10 gap-y-0", columns === 2 && "md:grid-cols-2")}>
-      {items.map((f) => (
-        <div key={f.label} className="grid grid-cols-[minmax(110px,38%)_minmax(0,1fr)] items-baseline gap-3 border-b border-border/70 py-2 text-sm">
-          <dt className="font-semibold text-foreground">{f.label}</dt>
-          <dd className="m-0 min-w-0 break-words text-body">{f.value ?? <span className="text-muted">-</span>}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="@container min-w-0">
+      <dl className={cn("m-0 grid gap-x-6", columns === 2 && "@min-[32rem]:grid-cols-2")}>
+        {items.map((f) => (
+          <div key={f.label} className="grid min-w-0 items-baseline gap-1 @min-[44rem]:grid-cols-[minmax(110px,35%)_minmax(0,1fr)] @min-[44rem]:gap-3 border-b border-border/70 py-2 text-sm">
+            <dt className="font-semibold text-foreground">{f.label}</dt>
+            <dd className="m-0 min-w-0 break-words text-body">{f.value ?? <span className="text-muted">-</span>}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

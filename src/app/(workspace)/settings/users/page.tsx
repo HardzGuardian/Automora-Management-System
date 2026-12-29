@@ -125,11 +125,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                             title={`Suspend ${u.name}?`}
                             description="Their account is blocked and all their sessions end immediately. Their history is kept."
                             confirmLabel="Suspend"
-                            formClassName="flex flex-col gap-2"
+                            askReason
                           >
                             <input type="hidden" name="employeeId" value={u.employeeId} />
-                            <label className="sr-only" htmlFor={`reason-${u.id}`}>Reason</label>
-                            <input id={`reason-${u.id}`} name="reason" maxLength={300} placeholder="Reason (optional)" className={inputClass} />
                           </ConfirmForm>
                         </div>
                       )
