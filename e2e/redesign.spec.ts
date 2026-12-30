@@ -21,6 +21,9 @@ test("new project: details, a reference document and a team; the document shows 
 
   await page.locator("#np-name").fill(name);
   await page.locator("#np-budget").fill("1,500");
+  await page.getByLabel("Search people").fill("Ravi");
+  await page.getByRole("group", { name: "Assign people" }).getByLabel(/Ravi Employee/).check();
+  await page.getByLabel("Search people").fill("");
   await page.getByRole("button", { name: /Team A/ }).click();
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("status")).toContainText("1 reference document");

@@ -142,3 +142,54 @@ export async function changeOwner(actor: Actor, projectId: string, newOwnerId: s
     });
   });
 }
+
+/** Sets one or more project owners; removed owners remain on the project as members. */
+export async function setProjectOwners(actor: Actor, projectId: string, ownerEmployeeIds: string[]): Promise<void> {
+  requirePermission(actor, "projects.members.manage");
+  const nextIds = [...new Set(ownerEmployeeIds)];
+  if (nextIds.length === 0) throw new DomainError("VALIDATION", "Choose at least one project owner");
+
+  await withTransaction(async (tx) => {
+    const project = await loadProject(tx, actor, projectId);
+    for (const empId of nextIds) {
+      await assertAssignable(tx, actor.companyId, empId);
+    }
+    const currentOwners = await tx
+      .select({ employeeId: projectMembers.employeeId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.companyId, actor.companyId), eq(projectMembers.membershipRole, "owner")));
+    const prevIds = currentOwners.map((o) => o.employeeId);
+    const nextSet = new Set(nextIds);
+
+    for (const prevId of prevIds) {
+      if (!nextSet.has(prevId)) {
+        await tx
+          .update(projectMembers)
+          .set({ membershipRole: "member" })
+          .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.employeeId, prevId)));
+      }
+    }
+    for (const empId of nextIds) {
+      await tx
+        .insert(projectMembers)
+        .values({ projectId, companyId: actor.companyId, employeeId: empId, membershipRole: "owner" })
+        .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.employeeId], set: { membershipRole: "owner", viaTeamId: null } });
+    }
+
+    const primaryOwnerId = nextSet.has(project.ownerEmployeeId) ? project.ownerEmployeeId : nextIds[0];
+    if (primaryOwnerId !== project.ownerEmployeeId) {
+      await tx
+        .update(projects)
+        .set({ ownerEmployeeId: primaryOwnerId })
+        .where(and(eq(projects.id, projectId), eq(projects.companyId, actor.companyId)));
+    }
+    await audit.record(tx, {
+      actor,
+      entity: "project",
+      entityId: projectId,
+      action: "project.owners_updated",
+      before: { ownerEmployeeIds: prevIds },
+      after: { ownerEmployeeIds: nextIds },
+    });
+  });
+}

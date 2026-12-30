@@ -11,7 +11,9 @@ import {
   addMember,
   changeOwner,
   deleteMilestone,
+  listMembers,
   setMemberRole,
+  setProjectOwners,
   updateProject,
   addProjectComment,
   assignProjectToTeam,
@@ -84,24 +86,44 @@ export async function unassignProjectTeamAction(fd: FormData): Promise<void> {
   if (!r.ok) redirect(`/projects/${id}?error=${encodeURIComponent(r.error.message)}`);
 }
 
-export type SetupInput = { name: string; clientId: string; dueDate: string; description: string; teamId?: string; startDate?: string; budgetAmount?: string; ownerEmployeeId?: string };
+export type SetupInput = {
+  name: string;
+  clientId: string;
+  dueDate: string;
+  description: string;
+  teamId?: string;
+  memberIds?: string[];
+  ownerIds?: string[];
+  startDate?: string;
+  budgetAmount?: string;
+  ownerEmployeeId?: string;
+};
 export type SetupResult =
   | { ok: true; id: string; teamLabel: string | null; people: string[]; teamError?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
 
 /**
- * Step one of the New project page: the details and optional team assignment. Documents follow one by one through
+ * Step one of the New project page: the details and optional people/team assignment. Documents follow one by one through
  * uploadProjectDocumentAction, because a Server Action request is limited to one upload's size.
  */
 export async function createProjectSetupAction(input: SetupInput): Promise<SetupResult> {
   const actor = await requireActor();
   if (!input.name.trim()) return { ok: false, error: "Enter a project name.", fieldErrors: { name: ["Enter a project name."] } };
-  const ownerEmployeeId = input.ownerEmployeeId?.trim() || actor.employeeId;
+  const rawOwners =
+    input.ownerIds && input.ownerIds.length > 0
+      ? input.ownerIds
+      : input.ownerEmployeeId?.trim()
+        ? [input.ownerEmployeeId.trim()]
+        : actor.employeeId
+          ? [actor.employeeId]
+          : [];
+  const requestedOwners = [...new Set(rawOwners.map((id) => id.trim()).filter((id) => uuid.safeParse(id).success))];
+  const ownerEmployeeId = requestedOwners[0];
   if (!ownerEmployeeId) {
     return {
       ok: false,
-      error: "Choose a project owner. Your user account has no linked employee record.",
-      fieldErrors: { ownerEmployeeId: ["Choose an active employee as the project owner."] },
+      error: "Choose at least one project owner.",
+      fieldErrors: { ownerEmployeeId: ["Choose at least one active employee as a project owner."] },
     };
   }
 
@@ -112,6 +134,9 @@ export async function createProjectSetupAction(input: SetupInput): Promise<Setup
     selectedTeam = cards.find((t) => t.id === requestedTeamId) ?? null;
     if (!selectedTeam) return { ok: false, error: "That team is not available. Choose another." };
   }
+
+  const ownerSet = new Set(requestedOwners);
+  const requestedMembers = [...new Set((input.memberIds ?? []).map((id) => id.trim()).filter((id) => uuid.safeParse(id).success && !ownerSet.has(id)))];
 
   const clientId = input.clientId.trim() || null;
   const r = await toActionResult(() =>
@@ -131,11 +156,30 @@ export async function createProjectSetupAction(input: SetupInput): Promise<Setup
     return { ok: false, error: firstFieldError ?? r.error.message, fieldErrors: r.error.fieldErrors };
   }
 
-  let teamError: string | undefined;
+  const warnings: string[] = [];
+  if (requestedOwners.length > 1) {
+    const ownersRes = await toActionResult(() => setProjectOwners(actor, r.data.id, requestedOwners));
+    if (!ownersRes.ok) warnings.push(ownersRes.error.message);
+  }
   if (selectedTeam) {
     const assigned = await toActionResult(() => assignProjectToTeam(actor, r.data.id, selectedTeam.id));
-    if (!assigned.ok) teamError = assigned.error.message;
+    if (!assigned.ok) warnings.push(assigned.error.message);
   }
+
+  if (requestedMembers.length > 0) {
+    const existing = await listMembers(actor, r.data.id).catch(() => []);
+    const existingIds = new Set(existing.map((m) => m.employeeId));
+    for (const empId of requestedMembers) {
+      if (existingIds.has(empId)) continue;
+      const added = await toActionResult(() => addMember(actor, r.data.id, empId, "member"));
+      if (!added.ok && added.error.code !== "CONFLICT") {
+        warnings.push(added.error.message);
+      }
+    }
+  }
+
+  const members = await listMembers(actor, r.data.id).catch(() => []);
+  const people = members.length > 0 ? members.filter((m) => m.employeeId !== ownerEmployeeId).map((m) => m.fullName) : (selectedTeam?.people ?? []);
 
   revalidatePath("/projects");
   revalidatePath("/teams");
@@ -143,8 +187,8 @@ export async function createProjectSetupAction(input: SetupInput): Promise<Setup
     ok: true,
     id: r.data.id,
     teamLabel: selectedTeam ? `${selectedTeam.department}, ${selectedTeam.name}` : null,
-    people: selectedTeam?.people ?? [],
-    teamError,
+    people,
+    teamError: warnings.length > 0 ? warnings.join("; ") : undefined,
   };
 }
 
@@ -306,6 +350,18 @@ export async function changeOwnerAction(fd: FormData): Promise<void> {
   revalidatePath("/projects");
   if (r.ok) redirect(`/projects/${id}`);
   redirect(`/projects/${id}/edit`);
+}
+
+export async function updateProjectOwnersAction(_prev: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+  const actor = await requireActor();
+  const id = uuid.parse(fd.get("id"));
+  const ownerIds = [...new Set(fd.getAll("ownerIds").map((v) => String(v).trim()).filter((v) => uuid.safeParse(v).success))];
+  const r = await flashed(() => setProjectOwners(actor, id, ownerIds), "Project owners updated.");
+  if (!r.ok) return { error: r.error.message };
+  revalidatePath(`/projects/${id}`);
+  revalidatePath(`/projects/${id}/edit`);
+  revalidatePath("/projects");
+  redirect(`/projects/${id}`);
 }
 
 export async function setMemberRoleAction(fd: FormData): Promise<void> {

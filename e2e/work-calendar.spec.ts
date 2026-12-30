@@ -12,6 +12,10 @@ test("employee posts a work report and file, admin reviews both", async ({ page,
   const task = page.getByLabel("Task for update");
   await expect(task).toBeVisible();
   await expect(task).not.toContainText("Set up hosting");
+  await page.getByLabel("Work report or comment").fill("Daily standalone check-in");
+  await page.getByRole("button", { name: "Post update", exact: true }).click();
+  await expect(page.getByText("Daily standalone check-in", { exact: true })).toBeVisible();
+
   await task.selectOption({index:1});
   const taskId = await task.inputValue();
   await page.getByLabel("Work report or comment").fill("Completed browser review");
@@ -24,6 +28,7 @@ test("employee posts a work report and file, admin reviews both", async ({ page,
   await admin.getByRole("link", { name: "Calendar", exact: true }).click();
   await expect(admin.getByRole("heading", { name: "Work calendar" })).toBeVisible();
   await expect(admin.getByLabel("Task for update")).toHaveCount(0);
+  await expect(admin.getByText("Daily standalone check-in", { exact: true })).toBeVisible();
   await expect(admin.getByText("Completed browser review", { exact: true })).toBeVisible();
   await expect(admin.getByText(/Completed by Asha Admin/)).toBeVisible();
   const calendar = admin.getByRole("region", { name: "Calendar", exact: true });

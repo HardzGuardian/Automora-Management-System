@@ -204,15 +204,20 @@ export default async function CalendarPage({ searchParams }: {
         {!current.posts.length && <p className="mt-2 text-sm text-muted">No reports, comments or files posted on this day.</p>}
         {current.posts.map(post => <article className="mt-4 flex items-start gap-3 border-t border-border pt-4 text-sm" key={post.id}>
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-ink">
-            <Icon name={"fileId" in post ? "documents" : "comment"} size={18} />
+            <Icon name={post.fileId ? "documents" : "comment"} size={18} />
           </span>
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <strong>{post.author ?? "Unknown"}</strong>
-              <Link className="font-medium text-primary-ink hover:underline" href={"/tasks/" + post.taskId}>{post.title}</Link>
+              {post.taskId ? (
+                <Link className="font-medium text-primary-ink hover:underline" href={"/tasks/" + post.taskId}>{post.title}</Link>
+              ) : (
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Custom update</span>
+              )}
               <time className="ml-auto text-xs text-muted">{post.at.toLocaleTimeString("en-GB", { timeZone: actor.timezone, hour: "2-digit", minute: "2-digit" })}</time>
             </div>
-            {"fileId" in post ? <a className="mt-2 inline-flex items-center gap-2 break-all font-medium text-primary-ink hover:underline" href={"/api/files/" + post.fileId}><Icon name="download" size={16} />{post.body}</a> : <p className="mt-1 whitespace-pre-wrap">{post.body}</p>}
+            {post.body ? <p className="mt-1 whitespace-pre-wrap">{post.body}</p> : null}
+            {post.fileId ? <a className="mt-2 inline-flex items-center gap-2 break-all font-medium text-primary-ink hover:underline" href={"/api/files/" + post.fileId}><Icon name="download" size={16} />{post.fileName ?? "Attachment"}</a> : null}
           </div>
         </article>)}
       </section>

@@ -134,7 +134,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
   const today = todayInTz(actor.timezone);
   const nextStatuses = (PROJECT_TRANSITIONS[project.status as ProjectStatus] ?? []) as readonly string[];
   const stage = statusView(project.archived ? "Archived" : project.status);
-  const owner = members.find((m) => m.membershipRole === "owner");
+  const owners = members.filter((m) => m.membershipRole === "owner");
 
   // People who cannot read every task see only their own tasks in the list; progress still counts the whole project.
   const taskRows = can(actor, "tasks.read.all")
@@ -306,7 +306,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
               "Internal project"
             ) : null,
           },
-          { label: "Owner", value: owner?.fullName ?? null },
+          { label: owners.length > 1 ? "Owners" : "Owner", value: owners.length > 0 ? owners.map((o) => o.fullName).join(", ") : null },
           { label: "Start date", value: project.startDate },
           { label: "Due date", value: project.dueDate },
           { label: "Budget", value: project.budgetAmount ? `${project.currency} ${project.budgetAmount}` : null },

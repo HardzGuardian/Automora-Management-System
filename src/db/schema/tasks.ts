@@ -149,3 +149,26 @@ export const taskActivityLogs = pgTable(
     index("task_activity_task_idx").on(t.taskId, t.createdAt),
   ],
 );
+
+export const calendarUpdates = pgTable(
+  "calendar_updates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => user.id),
+    body: text("body"),
+    fileId: uuid("file_id"),
+    createdAt: createdAt(),
+    deletedAt: tz("deleted_at"),
+  },
+  (t) => [
+    foreignKey({ columns: [t.fileId, t.companyId], foreignColumns: [files.id, files.companyId] }),
+    check("calendar_updates_content_chk", sql`length(btrim(coalesce(${t.body}, ''))) > 0 OR ${t.fileId} IS NOT NULL`),
+    index("calendar_updates_company_created_idx").on(t.companyId, t.createdAt),
+    index("calendar_updates_company_author_idx").on(t.companyId, t.authorId),
+  ],
+);

@@ -5,7 +5,7 @@ import { activityLogs, projects } from "@/db/schema";
 import { loadActor } from "@/lib/auth/load-actor";
 import type { PermissionKey } from "@/lib/permissions";
 import { createCompany, createEmployee, createUser, grantPermissions } from "@/test/factories";
-import { addMember, changeOwner, listMembers, removeMember, setMemberRole } from "./members";
+import { addMember, changeOwner, listMembers, removeMember, setMemberRole, setProjectOwners } from "./members";
 import { createProject } from "./service";
 
 async function world(keys: PermissionKey[] = ["projects.read.all", "projects.create", "projects.members.manage"]) {
@@ -98,5 +98,24 @@ describe("members", () => {
     await expect(listMembers(reader.actor, w.project.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     const crossManager = await world();
     await expect(addMember(crossManager.actor, w.project.id, e.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("supports multiple project owners via setProjectOwners", async () => {
+    const w = await world();
+    const second = await createEmployee(w.company.id);
+    const third = await createEmployee(w.company.id);
+
+    await setProjectOwners(w.actor, w.project.id, [w.owner.id, second.id]);
+    let members = await listMembers(w.actor, w.project.id);
+    expect(members.filter((m) => m.membershipRole === "owner").map((m) => m.employeeId).sort()).toEqual([w.owner.id, second.id].sort());
+
+    await setProjectOwners(w.actor, w.project.id, [second.id, third.id]);
+    members = await listMembers(w.actor, w.project.id);
+    expect(members.filter((m) => m.membershipRole === "owner").map((m) => m.employeeId).sort()).toEqual([second.id, third.id].sort());
+    expect(members.find((m) => m.employeeId === w.owner.id)?.membershipRole).toBe("member");
+    const [p] = await db.select().from(projects).where(eq(projects.id, w.project.id));
+    expect(p.ownerEmployeeId).toBe(second.id);
+
+    await expect(setProjectOwners(w.actor, w.project.id, [])).rejects.toMatchObject({ code: "VALIDATION" });
   });
 });

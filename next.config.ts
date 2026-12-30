@@ -33,7 +33,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@playwright/test", "playwright", "playwright-core"],
   // Task attachments are uploaded through Server Actions (UPLOAD_MAX_BYTES defaults to 10 MB).
-  experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "11mb" },
+    // Persistent Turbopack dev cache can trigger HMR hash mismatch reload loops across restarts on Windows.
+    turbopackFileSystemCacheForDev: false,
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
