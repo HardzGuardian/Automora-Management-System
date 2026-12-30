@@ -20,7 +20,7 @@ import {
   listReceipts,
   type FinanceSnapshot,
 } from "@/modules/finance";
-import { projectsOverview } from "@/modules/projects";
+import { projectOptions } from "@/modules/projects";
 import { availableReports } from "@/modules/reports";
 import { FinanceSubnav } from "./_components/finance-subnav";
 import { ReportsPanel } from "./reports-panel";
@@ -82,7 +82,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         {tabs.length > 0 ? (
           <FilterPills
             label="Finance sections"
-            pills={[...tabs.map((t) => ({ label: TAB_LABEL[t], href: `/finance?tab=${t}`, active: false })), { label: "Reports", href: "/finance?tab=reports", active: true }]}
+            pills={[...tabs.map((t) => ({ label: TAB_LABEL[t], href: `/finance?tab=${t}`, active: false })), { label: "Work reports", href: "/finance?tab=reports", active: true }]}
           />
         ) : null}
         <ReportsPanel actor={actor} sp={{ report: sp.report, period: sp.period, from: sp.from, to: sp.to, status: sp.status, priority: sp.priority, clientId: sp.clientId, projectId: sp.projectId, assigneeId: sp.assigneeId, page: sp.page }} />
@@ -92,7 +92,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const today = todayInTz(actor.timezone);
   const month = monthRange(today);
-  const projectName = new Map((await projectsOverview(actor).catch(() => [])).map((p) => [p.id, p.name]));
+  const projectName = new Map((await projectOptions(actor).catch(() => [])).map((p) => [p.id, p.name]));
 
   let snapshot: FinanceSnapshot | null = null;
   if (can(actor, "finance.reports.read")) {
@@ -206,7 +206,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-5 min-w-0">
       <ControlPanel
         crumbs={[{ label: "Finance" }, { label: TAB_LABEL[tab] }]}
-        description="Cash accounts, transactions, invoices, expenses, claims, payroll and reports."
         actions={
         <div className="flex flex-wrap gap-2">
           {primary ? (
@@ -214,9 +213,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <Icon name="plus" size={18} strokeWidth={2.2} />
               {primary.label}
             </Link>
-          ) : null}
-          {can(actor, "finance.reports.read") ? (
-            <Link href="/finance-reports" className={buttonClass("secondary")}>Finance reports</Link>
           ) : null}
           {can(actor, "finance.categories.manage") ? (
             <Link href="/expenses/categories" className={buttonClass("secondary")}>Expense categories</Link>
@@ -289,7 +285,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
       <FilterPills
         label="Finance sections"
-        pills={[...tabs.map((t) => ({ label: TAB_LABEL[t], href: `/finance?tab=${t}`, count: counts[t], active: t === tab })), ...(reportsOn ? [{ label: "Reports", href: "/finance?tab=reports", active: false }] : [])]}
+        pills={[...tabs.map((t) => ({ label: TAB_LABEL[t], href: `/finance?tab=${t}`, count: counts[t], active: t === tab })), ...(reportsOn ? [{ label: "Work reports", href: "/finance?tab=reports", active: false }] : [])]}
       />
 
       <AutoForm className="flex flex-wrap items-center gap-2" label={`Filter ${TAB_LABEL[tab].toLowerCase()}`}>

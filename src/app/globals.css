@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
-/* Design tokens (from the "Automora redesign" canvas; blueprint §9). Everyone uses these via Tailwind utilities (bg-primary, text-muted...). Light theme only in V1. */
+/* Shared interface palette and elevation. */
 :root {
-  --background: #f6f8f9;
+  --background: #f4f6fb;
   --surface: #ffffff;
-  --foreground: #142527;
-  --body: #35474b;
-  --muted: #586970;
-  --border: #e0e6e8;
-  --field: #ced8da;
-  --elev-1: 0 1px 2px rgb(16 24 20 / 0.05);
-  --elev-2: 0 1px 3px rgb(16 24 20 / 0.08), 0 1px 2px rgb(16 24 20 / 0.04);
-  --elev-3: 0 20px 40px -12px rgb(16 24 20 / 0.25);
+  --foreground: #14213c;
+  --body: #354461;
+  --muted: #566580;
+  --border: #dfe5ef;
+  --field: #cbd4e2;
+  --elev-1: 0 1px 2px rgb(25 42 82 / 0.05);
+  --elev-2: 0 8px 24px -9px rgb(25 42 82 / 0.16), 0 2px 4px rgb(25 42 82 / 0.04);
+  --elev-3: 0 20px 40px -12px rgb(25 42 82 / 0.25);
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6b64' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --primary: #08765e;
-  --primary-hover: #075e4c;
-  --primary-ink: #075e4c;
-  --brand-deep: #0c3a27;
-  --primary-soft: #ddf3eb;
+  --primary: #3452cb;
+  --primary-hover: #263fac;
+  --primary-ink: #2946b6;
+  --brand-deep: #121e39;
+  --primary-soft: #e9efff;
   --success: #075e4c;
   --success-soft: #ddf3eb;
   --info: #1d5fa8;
@@ -85,6 +85,16 @@ body {
    tables); otherwise those escape the container and make the whole page scroll sideways. */
 .overflow-x-auto, .overflow-auto { position: relative; }
 
+/* Keep content aligned when switching between short and scrollable pages. */
+html { scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: no-preference) {
+  .link-progress { animation: link-progress 1.2s ease-out both; }
+  @keyframes link-progress {
+    from { transform: scaleX(.12); }
+    to { transform: scaleX(.94); }
+  }
+}
+
 /* Honour reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -148,12 +158,25 @@ dialog[open]::backdrop { animation: backdrop-in 160ms ease-out; }
 
 /* Calm row highlight so the eye can follow a row across a wide table. */
 #main tbody tr:hover > td, #main tbody tr:hover > th { background-color: color-mix(in srgb, var(--primary) 4%, transparent); }
-#main thead th { letter-spacing: 0.01em; }
+#main thead th { letter-spacing: .015em; font-weight: 600; color: var(--body); }
 
 /* Shared workspace controls */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
-aside:has(nav[aria-label="Main"]) :focus-visible { outline-color: #94e7c1; }
-[data-control-panel] h1 { letter-spacing: -.035em; }
+aside:has(nav[aria-label="Main"]) :focus-visible { outline-color: #bbd6ff; }
+#main :is(h1,h2,h3) { text-wrap: pretty; overflow-wrap: anywhere; }
+#main h1 { letter-spacing: -.035em; }
+#main thead { background: #f6f8fc; }
+#main :is(th,td) { font-variant-numeric: tabular-nums; }
+#main :is(button,summary,select):not(:disabled) { cursor: pointer; }
+#main :is(input,textarea,select):focus-visible { outline-color: var(--primary); }
+#main [data-control-panel] h1 { margin: 0; font-size: clamp(1.35rem, 2.2vw, 1.75rem); line-height: 1.25; }
+[data-control-panel] [data-area-chip] { background: var(--primary-soft); color: var(--primary-ink); }
+[data-control-panel] [role="search"] input { font-size: .875rem; }
+@media (max-width: 639px) {
+  #main [data-sheet] { padding: 1rem; }
+  #main :is(td,th) { padding-inline: .625rem; }
+  #main [data-control-panel] [role="search"] input { font-size: 1rem; }
+}
 .task-workspace [data-control-panel] { position: relative; margin-bottom: 0; }
 .task-workspace [data-control-panel] > div:last-child > div { gap: 10px; }
 .task-workspace .task-filters + div { margin-left: 0; }

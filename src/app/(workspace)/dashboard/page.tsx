@@ -15,8 +15,8 @@ import { DomainError } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { listClients } from "@/modules/clients";
 import { listEmployees } from "@/modules/employees";
-import { projectsOverview } from "@/modules/projects";
-import { getTeamWork } from "@/modules/teams";
+import { projectOptions } from "@/modules/projects";
+import { hasVisibleTeam } from "@/modules/teams";
 import { getDashboard, RANGE_PRESETS, type RangePreset } from "@/modules/reports";
 
 export const metadata = { title: "Dashboard" };
@@ -50,13 +50,13 @@ async function setupSteps(actor: Awaited<ReturnType<typeof requireActor>>): Prom
   if (!can(actor, "projects.create")) return [];
   const [people, teams, clients, projects] = await Promise.all([
     can(actor, "employees.read") ? listEmployees(actor, { pageSize: 1 }).then((r) => r.total).catch(() => 0) : Promise.resolve(2),
-    getTeamWork(actor).then((r) => r.teams.length).catch(() => 0),
+    hasVisibleTeam(actor).catch(() => false),
     can(actor, "clients.read") ? listClients(actor, { page: 1, pageSize: 1 }).then((r) => r.total).catch(() => 0) : Promise.resolve(1),
-    projectsOverview(actor).then((r) => r.length).catch(() => 0),
+    projectOptions(actor, 1).then((r) => r.length).catch(() => 0),
   ]);
   return [
     { title: "Add your people", text: "Create each employee, then send them an invitation.", href: "/employees/new", done: people > 1 },
-    { title: "Create a team", text: "A department and a team, with the people who work together.", href: "/teams", done: teams > 0 },
+    { title: "Create a team", text: "A department and a team, with the people who work together.", href: "/teams", done: teams },
     { title: "Add a client", text: "The company you build projects for.", href: "/clients/new", done: clients > 0 },
     { title: "Create a project", text: "Details, reference files and the team that will do the work.", href: "/projects/new", done: projects > 0 },
   ];
@@ -97,6 +97,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const preset: RangePreset = (RANGE_PRESETS as readonly string[]).includes(sp.preset ?? "") ? (sp.preset as RangePreset) : "month";
 
+  const setup = setupSteps(actor);
   let dash;
   let rangeError: string | undefined;
   try {
@@ -114,7 +115,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }
     throw e;
   }
-  const steps = await setupSteps(actor);
+  const steps = await setup;
   const session = await getSession();
   const first = (session?.user.name ?? "").trim().split(" ")[0];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: actor.timezone }).format(new Date()));

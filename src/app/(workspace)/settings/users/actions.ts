@@ -34,13 +34,13 @@ export async function inviteUserAction(fd: FormData): Promise<void> {
   revalidatePath("/settings/users");
 }
 
-export async function resendInvitationAction(fd: FormData): Promise<void> {
+export async function resendInvitationAction(_previous: string, fd: FormData): Promise<string> {
   const actor = await requireActor();
   const r = await flashed(() => resendInvitation(actor, uuid.parse(fd.get("invitationId"))));
-  if (r.ok) await setFlash("Invitation resent. The previous link no longer works.", "success");
   revalidatePath("/settings/users");
   const back = String(fd.get("returnTo") ?? "");
   if (back.startsWith("/employees/")) revalidatePath(back.split("?")[0]);
+  return r.ok ? r.data.acceptUrl : "";
 }
 
 export async function revokeInvitationAction(fd: FormData): Promise<void> {

@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { canUseCalendar } from "@/lib/permissions/calendar";
 import { ConfirmForm } from "@/components/ui/confirm-dialog";
 import { archiveTaskAction } from "./actions";
 import { QuickTaskButton } from "@/components/layout/quick-task-panel";
@@ -19,8 +21,8 @@ import { cn } from "@/lib/cn";
 import { todayInTz } from "@/lib/dates";
 import { can } from "@/lib/permissions";
 import { listEmployees } from "@/modules/employees";
-import { listProjects } from "@/modules/projects";
-import { listTasks, rowControls, type ListTasksInput, type TaskDTO } from "@/modules/tasks";
+import { projectOptions } from "@/modules/projects";
+import { listTasks, taskTabCounts, rowControls, type ListTasksInput, type TaskDTO } from "@/modules/tasks";
 import { projectTaskAssigneeAction, projectTaskStatusAction, toggleTaskDoneAction } from "../projects/actions";
 import { BulkBar } from "./_components/bulk-bar";
 import { SelectAll } from "./_components/select-all";
@@ -93,7 +95,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const personal = !can(actor, "tasks.read.all");
   const requested: Show = SHOWS.find((s) => s.key === sp.show)?.key ?? (personal ? "mine" : "all");
   const show: Show = personal && (requested === "all" || requested === "archived") ? "mine" : requested;
-  const layout = LAYOUTS.find((l) => l.key === sp.layout)?.key ?? "list";
+  const calendar = canUseCalendar(actor);
+  if (!calendar && sp.layout === "calendar") redirect(href(sp, { layout: undefined, month: undefined }));
+  const layouts = LAYOUTS.filter(l => l.key !== "calendar" || calendar);
+  const layout = layouts.find((l) => l.key === sp.layout)?.key ?? "list";
   const sort = SORTS.find((s) => s.key === sp.sort) ?? SORTS[0];
   const today = todayInTz(actor.timezone);
   const month = sp.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month) ? sp.month : today.slice(0, 7);
@@ -104,7 +109,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const canBulk = can(actor, "tasks.bulk");
   const [peopleRows, projectRows] = await Promise.all([
     can(actor, "employees.read") ? listEmployees(actor, { pageSize: 100, status: "Active" }).then((r) => r.rows).catch(() => []) : Promise.resolve([]),
-    listProjects(actor, { page: 1, pageSize: 100 }).then((r) => r.rows).catch(() => []),
+    projectOptions(actor).catch(() => []),
   ]);
   const personOptions = peopleRows.map((e) => ({ value: e.id, label: e.fullName }));
   const projectName = new Map(projectRows.map((p) => [p.id, p.name]));
@@ -131,14 +136,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const view = personal || show === "mine" ? "mine" : "all";
   const base: ListTasksInput = { ...filters, view };
   const pageSize = layout === "list" ? PAGE_SIZE : 100;
-  const [list, nAll, nMine, nOverdue, nArchived] = await Promise.all([
+  const [list, counts] = await Promise.all([
     listTasks(actor, { ...base, overdue: show === "overdue" || undefined, archivedOnly: show === "archived", sort: sort.key, dir: "dir" in sort ? sort.dir : "asc", page: layout === "list" ? page : 1, pageSize }),
-    listTasks(actor, { ...filters, view: "all", pageSize: 1 }),
-    listTasks(actor, { ...filters, view: "mine", pageSize: 1 }),
-    listTasks(actor, { ...filters, view: personal ? "mine" : "all", overdue: true, pageSize: 1 }),
-    can(actor, "tasks.archive") ? listTasks(actor, { ...filters, view: "all", archivedOnly: true, pageSize: 1 }) : Promise.resolve({ rows: [], total: 0 }),
+    taskTabCounts(actor, filters),
   ]);
-  const counts: Record<Show, number> = { all: nAll.total, mine: nMine.total, overdue: nOverdue.total, archived: nArchived.total };
   const rows = [...list.rows];
   if (layout === "calendar") {
     for (let next = 2; next <= Math.ceil(list.total / pageSize); next++) {
@@ -301,7 +302,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         views={
           <ViewSwitcher
             label="Layout"
-            items={LAYOUTS.map((l) => ({ key: l.key, label: l.label, icon: l.key === "board" ? "kanban" : l.key === "calendar" ? "calendar" : "list", href: l.key === "calendar" && !filtersActive && !sp.focus && !sp.show ? "/calendar" : href(sp, { layout: l.key, page: undefined }), active: l.key === layout }))}
+            items={layouts.map((l) => ({ key: l.key, label: l.label, icon: l.key === "board" ? "kanban" : l.key === "calendar" ? "calendar" : "list", href: l.key === "calendar" && !filtersActive && !sp.focus && !sp.show ? "/calendar" : href(sp, { layout: l.key, page: undefined }), active: l.key === layout }))}
           />
         }
       />

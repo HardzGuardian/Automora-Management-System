@@ -122,12 +122,12 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         {rows.length === 0 ? (
           <p className="rounded-2xl border border-border bg-surface px-6 py-10 text-center text-sm text-muted">{all.length === 0 ? "No projects yet." : `No ${current.label.toLowerCase()} projects.`}</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--elev-1)]">
             {rows.map((r) => {
               return (
-                <li key={r.id} className="overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-primary/40">
+                <li key={r.id} className="min-w-0 bg-surface transition-colors hover:bg-primary-soft/50">
                   <div className="relative min-w-0 flex-1">
-                    <div className="relative grid grid-cols-[auto_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto_auto_auto] items-center gap-x-4 gap-y-1 pl-5 py-4 max-md:grid-cols-[auto_minmax(0,1fr)_auto] pr-5 hover:bg-primary-soft">
+                    <div className="relative grid grid-cols-[auto_minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_auto_auto_auto] items-center gap-x-4 gap-y-1 pl-5 py-4 max-md:grid-cols-[auto_minmax(0,1fr)_auto] pr-5 hover:bg-primary-soft/50">
                       <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-xl bg-[var(--tone-blue-soft)] text-[var(--tone-blue)]">
                         <Icon name="projects" size={19} />
                       </span>

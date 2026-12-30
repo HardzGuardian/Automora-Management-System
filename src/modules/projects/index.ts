@@ -27,6 +27,6 @@ export {
   type ClientItemDTO,
   type ProjectCommentDTO,
 } from "./collab";
-export { projectsOverview, type ProjectOverviewRow } from "./overview";
+export { projectOptions, clientProjectStatuses, projectsOverview, type ProjectOverviewRow } from "./overview";
 export { calcProgress, getProgressForProjects, getProjectProgress, type Progress } from "./progress";
 export { assignProjectToTeam, listProjectTeams, syncProjectTeams, syncTeamProjects, unassignProjectFromTeam, type ProjectTeamDTO } from "./team-assignment";

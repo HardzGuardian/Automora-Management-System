@@ -1,5 +1,6 @@
 "use client";
 
+import Form from "next/form";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
@@ -21,8 +22,10 @@ export function AutoForm({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <form
-      method="get"
+    <Form
+      action=""
+      scroll={false}
+      prefetch={false}
       className={className}
       aria-label={label}
       onChange={(e) => {
@@ -46,6 +49,6 @@ export function AutoForm({
       <noscript>
         <button type="submit">Apply</button>
       </noscript>
-    </form>
+    </Form>
   );
 }

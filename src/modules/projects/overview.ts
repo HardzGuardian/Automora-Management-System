@@ -23,6 +23,19 @@ export type ProjectOverviewRow = {
 const LIMIT = 200;
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/** Scoped names for selectors. Skip progress, client and workload queries. */
+export function projectOptions(actor: Actor, limit = LIMIT) {
+  return db.select({ id: projects.id, name: projects.name }).from(projects)
+    .where(and(projectScope(actor), isNull(projects.archivedAt)))
+    .orderBy(asc(projects.name), asc(projects.id)).limit(limit);
+}
+
+export async function clientProjectStatuses(actor: Actor) {
+  if (!can(actor, "clients.read")) return [];
+  return db.select({ clientId: projects.clientId, status: projects.status }).from(projects)
+    .where(and(projectScope(actor), isNull(projects.archivedAt), isNotNull(projects.clientId)));
+}
+
 /** Everything the Projects screen shows in one query set: client, team, progress and open tasks. */
 export async function projectsOverview(actor: Actor, input: { search?: string; archived?: boolean } = {}): Promise<ProjectOverviewRow[]> {
   const conds: SQL[] = [projectScope(actor), input.archived ? isNotNull(projects.archivedAt) : isNull(projects.archivedAt)];

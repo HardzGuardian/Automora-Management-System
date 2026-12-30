@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { TASK_PRIORITIES, TASK_STATUSES, employees, taskActivityLogs, taskAssignees, tasks, user } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { overdueCondition, todayInTz } from "@/lib/dates";
-import { taskScope } from "@/lib/permissions";
+import { can, taskScope } from "@/lib/permissions";
 import { loadTask } from "./core";
 import { toTaskDTO, type TaskAssigneeDTO, type TaskDTO } from "./dto";
 
@@ -58,12 +58,11 @@ function orderBy(sort: z.infer<typeof listTasksSchema>["sort"], dir: "asc" | "de
   }
 }
 
-export async function listTasks(actor: Actor, input: ListTasksInput): Promise<{ rows: TaskDTO[]; total: number }> {
-  const f = listTasksSchema.parse(input);
+function taskWhere(actor: Actor, f: z.output<typeof listTasksSchema>) {
 
   const conds: SQL[] = [];
   if (f.view === "mine") {
-    if (!actor.employeeId) return { rows: [], total: 0 };
+    if (!actor.employeeId) return sql`false`;
     conds.push(eq(tasks.companyId, actor.companyId));
     conds.push(
       sql`EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = ${tasks.id} AND ta.employee_id = ${actor.employeeId})`,
@@ -90,7 +89,30 @@ export async function listTasks(actor: Actor, input: ListTasksInput): Promise<{ 
     const p = `%${escapeLike(f.search)}%`;
     conds.push(or(ilike(tasks.title, p), ilike(tasks.taskCode, p))!);
   }
-  const where = and(...conds);
+  return and(...conds);
+}
+
+/** Count every tab in one scan, without loading the tasks or their assignees. */
+export async function taskTabCounts(actor: Actor, input: ListTasksInput) {
+  const personal = !can(actor, "tasks.read.all");
+  const filters = listTasksSchema.parse({ ...input, view: personal ? "mine" : "all",
+    includeArchived: true, archivedOnly: false, overdue: false });
+  const active = isNull(tasks.archivedAt);
+  const mine = personal ? active : sql`${active} AND EXISTS (
+    SELECT 1 FROM task_assignees ta WHERE ta.task_id = ${tasks.id} AND ta.employee_id = ${actor.employeeId})`;
+  const countIf = (condition: SQL) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+  const [counts] = await db.select({
+    all: countIf(active),
+    mine: countIf(mine),
+    overdue: countIf(and(active, overdueCondition(todayInTz(actor.timezone)))!),
+    archived: countIf(isNotNull(tasks.archivedAt)),
+  }).from(tasks).where(taskWhere(actor, filters));
+  return { ...counts, archived: can(actor, "tasks.archive") ? counts.archived : 0 };
+}
+
+export async function listTasks(actor: Actor, input: ListTasksInput): Promise<{ rows: TaskDTO[]; total: number }> {
+  const f = listTasksSchema.parse(input);
+  const where = taskWhere(actor, f);
 
   const [rows, [{ total }]] = await Promise.all([
     db

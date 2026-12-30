@@ -62,7 +62,7 @@ export function AuthSubmit({ pending, label, pendingLabel }: { pending: boolean;
     <button
       type="submit"
       disabled={pending}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-primary text-[15px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-[#0a4f31] disabled:opacity-60"
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-primary text-[15px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-hover disabled:opacity-60"
     >
       {pending ? pendingLabel : label}
       {pending ? null : <Icon name="arrowRight" size={18} strokeWidth={2.2} />}
@@ -130,7 +130,7 @@ export function NewPasswordFields({ minLength = 10, errors }: { minLength?: numb
   const okLen = p1.length >= minLength;
   const okMatch = p1.length > 0 && p1 === p2;
   const chip = (ok: boolean, text: string) => (
-    <li className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium", ok ? "bg-[#e6f4ec] text-primary-ink" : "bg-[#f1f3f1] text-muted")}>
+    <li className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] font-medium", ok ? "bg-success-soft text-success" : "bg-[#f1f3f1] text-muted")}>
       <Icon name={ok ? "check" : "inactive"} size={14} strokeWidth={2.6} />
       {text}
       <span className="sr-only">{ok ? " (met)" : " (not met yet)"}</span>

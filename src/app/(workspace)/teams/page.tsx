@@ -1,3 +1,4 @@
+import { FilterPills } from "@/components/ui/filter-pills";
 import { ControlPanel } from "@/components/ui/odoo";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
@@ -6,197 +7,169 @@ import { Icon } from "@/components/ui/icons";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { requireActor } from "@/lib/auth/require-actor";
 import { can } from "@/lib/permissions";
-import { getOrgChart, listEmptyDepartments, listTeamOverview } from "@/modules/teams";
+import { getOrgChart, listTeamOverview } from "@/modules/teams";
 import { LiveSearch } from "@/components/ui/live-search";
-import { archiveDepartmentAction, updateDepartmentAction } from "./actions";
+import { archiveDepartmentAction, archiveTeamAction, removeMemberAction, updateDepartmentAction } from "./actions";
 
 export const metadata = { title: "Teams" };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const count = (n: number, label: string) => n + " " + label + (n === 1 ? "" : "s");
+const removeStyle = "min-h-9! px-3! text-danger! border-danger/30! hover:bg-danger-soft!";
+const secondary = buttonClass("secondary", "min-h-9 px-3");
+const surface = "min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)]";
 
-export default async function TeamsPage({ searchParams }: { searchParams: Promise<{ q?: string; team?: string; error?: string }> }) {
+type Query = { q?: string; team?: string; department?: string; tab?: string; edit?: string; error?: string };
+
+export default async function TeamsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const actor = await requireActor();
-  const { q = "", team: selectedTeamId = "", error } = await searchParams;
-  const search = q.trim();
+  const sp = await searchParams;
+  const search = sp.q?.trim() ?? "";
   const manage = can(actor, "teams.manage");
-  const [allTeams, emptyDepartments, orgDepartments] = await Promise.all([
+  const departmentsView = manage && sp.tab === "departments";
+  const [teams, departments] = await Promise.all([
     listTeamOverview(actor, { search }),
-    listEmptyDepartments(actor, { search }),
     manage ? getOrgChart(actor) : Promise.resolve([]),
   ]);
-  const selectedTeam = selectedTeamId ? allTeams.find((t) => t.id === selectedTeamId) : undefined;
-  const teams = selectedTeam ? [selectedTeam] : allTeams;
+  const matches = departments.filter(d => d.name.toLowerCase().includes(search.toLowerCase()));
+  const selected = teams.find(t => t.id === sp.team) ?? teams[0];
+  const department = matches.find(d => d.id === sp.department) ?? matches[0];
+  const section = departmentsView ? "Departments" : "Teams";
+  const root = departmentsView ? "/teams?tab=departments" : "/teams";
+  const link = (id: string) => "/teams?" + new URLSearchParams({
+    ...(departmentsView ? { tab: "departments", department: id } : { team: id }),
+    ...(search && { q: search }),
+  });
+  const entries = departmentsView
+    ? matches.map(d => ({ id: d.id, name: d.name, caption: count(d.teams.length, "team"), active: d === department }))
+    : teams.map(t => ({ id: t.id, name: t.name, caption: t.department + " · " + count(t.members.length, "member"), active: t === selected }));
 
   return (
-    <div className="flex flex-col gap-5">
-      <ControlPanel
-        search={
-          <form role="search" aria-label="Team search" className="flex flex-wrap items-center gap-2">
-            <LiveSearch defaultValue={search} placeholder="Search teams by name" label="Search teams" className={`${inputClass} max-w-sm flex-1`} />
-            <button type="submit" className="sr-only">Search</button>
-            {search || selectedTeam ? <Link href="/teams" className="text-[13px] font-medium text-primary-ink hover:text-primary-hover">Clear</Link> : null}
-          </form>
-        }
-        crumbs={[{ label: "Team" }]}
-        description={<>Open a team to see who is on it and how many tasks each person has.</>}
-        actions={
-          <>
-            {manage ? (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Link href="/teams/departments/new" className={buttonClass("secondary")}>
-              Create department
-            </Link>
-            <Link href="/teams/new" className={buttonClass("primary", "gap-2")}>
-              <Icon name="plus" size={18} strokeWidth={2.2} />
-              Add team
-            </Link>
-          </div>
-        ) : null}
-          </>
-        }
+    <div className="@container flex min-w-0 flex-col gap-4">
+      <ControlPanel crumbs={[{ label: "Team" }]}
+        description={departmentsView ? count(matches.length, "department") :
+          count(teams.length, "team") + " · " + count(new Set(teams.flatMap(t => t.members.map(m => m.employeeId))).size, "member")}
+        actions={manage && <>
+          <Link href="/teams/departments/new" className={buttonClass(departmentsView || !departments.length ? "primary" : "secondary")}>Create department</Link>
+          {departments.length > 0 && <Link href={departmentsView && department ? "/teams/new?department=" + department.id : "/teams/new"} className={buttonClass(departmentsView ? "secondary" : "primary")}>
+            <Icon name="plus" size={16} /> Add team
+          </Link>}
+        </>}
       />
-
-      {error ? <Alert tone="error">{error.slice(0, 300)}</Alert> : null}
-
-      {selectedTeam ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm">
-          <span>
-            Showing workload for <strong className="font-semibold text-foreground">{selectedTeam.name}</strong>
-          </span>
-          <Link href="/teams" className="font-medium text-primary-ink hover:text-primary-hover">
-            Show all teams
-          </Link>
-        </div>
-      ) : null}
-
-      <section aria-label="Teams">
-        {teams.length === 0 && (selectedTeam || emptyDepartments.length === 0) ? (
-          <p className="rounded-2xl border border-border bg-surface px-6 py-10 text-center text-sm text-muted">
-            {search
-              ? `No team matches “${search}”.`
-              : manage
-                ? "No teams yet. Create a department, then use Add team."
-                : "You are not on a team yet. Your admin can add you to one."}
-          </p>
-        ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {!selectedTeam &&
-              emptyDepartments.map((d) => (
-                <li key={d.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-[18px]">
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-foreground">{d.name}</span>
-                      <span className="mt-0.5 block text-xs text-muted">Department with no team yet</span>
-                    </span>
-                    {manage ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link href={`/teams/new?department=${d.id}`} className={buttonClass("secondary", "min-h-8 px-3 py-1")}>
-                          Add team
-                        </Link>
-                        <ConfirmForm
-                          action={archiveDepartmentAction}
-                          label="Archive department"
-                          title={`Archive ${d.name}?`}
-                          description="This empty department will be hidden from active lists."
-                          confirmLabel="Archive department"
-                        >
-                          <input type="hidden" name="id" value={d.id} />
-                        </ConfirmForm>
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            {teams.map((t) => (
-              <li key={t.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)] transition-shadow hover:shadow-[var(--elev-2)]">
-                <details open={search || selectedTeam?.id === t.id ? true : undefined} className="group">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-[18px]">
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-foreground">{t.name}</span>
-                      <span className="mt-0.5 block text-xs text-muted">{t.department}</span>
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <span className="text-sm text-body">{plural(t.members.length, "member", "members")}</span>
-                      <Icon name="chevronDown" size={18} strokeWidth={2.2} className="text-body transition-transform group-open:rotate-180" />
-                    </span>
-                  </summary>
-                  <div className="border-t border-border bg-background px-6 py-4">
-                    {t.members.length === 0 ? (
-                      <p className="m-0 text-sm text-muted">Nobody is on this team yet.</p>
-                    ) : (
-                      <table className="w-full border-collapse text-sm">
-                        <caption className="sr-only">Members of {t.name}</caption>
-                        <thead>
-                          <tr className="text-left text-xs text-muted">
-                            <th scope="col" className="py-2 pr-3 font-medium">Name</th>
-                            <th scope="col" className="px-3 py-2 font-medium">Role</th>
-                            <th scope="col" className="py-2 pl-3 text-right font-medium">Tasks</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {t.members.map((m) => (
-                            <tr key={m.employeeId} className="border-t border-border">
-                              <td className="py-2.5 pr-3 font-medium text-foreground">{m.name}</td>
-                              <td className="px-3 py-2.5 text-body">{m.role === "lead" ? "Team lead" : (m.designation ?? "Member")}</td>
-                              <td className="py-2.5 pl-3 text-right tabular-nums text-body">
-                                {m.tasks === null ? "—" : `${m.tasks}${m.open !== null && m.tasks > 0 ? ` (${m.open} open)` : ""}`}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                    {manage ? (
-                      <p className="mb-0 mt-3 text-sm">
-                        <Link href={`/teams/${t.id}`} className="font-medium text-primary-ink hover:text-primary-hover">
-                          Edit team and members
-                        </Link>
-                      </p>
-                    ) : null}
-                  </div>
-                </details>
-              </li>
+      {sp.error && <Alert tone="error">{sp.error.slice(0, 300)}</Alert>}
+      <section aria-label={section} className="grid min-w-0 items-start gap-4 @[760px]:grid-cols-[minmax(260px,28%)_minmax(0,1fr)]">
+        <div className={surface}>
+          {manage && <div className="border-b border-border p-2">
+            <FilterPills label="Team sections" pills={[
+              { label: "Teams", href: "/teams", active: !departmentsView },
+              { label: "Departments", href: "/teams?tab=departments", active: departmentsView },
+            ]} />
+          </div>}
+          <form key={section} role="search" aria-label="Team search" className="relative flex items-center gap-2 p-3">
+            {departmentsView && <input type="hidden" name="tab" value="departments" />}
+            <Icon name="search" size={16} className="pointer-events-none absolute left-6 text-muted" />
+            <LiveSearch defaultValue={search} placeholder={"Search " + section.toLowerCase()} label={"Search " + section.toLowerCase()} className={inputClass + " pl-10!"} />
+            {search && <Link href={root} className="text-xs font-medium text-primary-ink">Clear</Link>}
+          </form>
+          <nav aria-label={section + " directory"} className="max-h-48 overflow-y-auto px-2 pb-2 @[760px]:max-h-[60vh]">
+            {entries.map(item => (
+              <Link key={item.id} href={link(item.id)} scroll={false} aria-current={item.active ? "page" : undefined}
+                className={"mb-1 flex items-center gap-3 rounded-xl px-3 py-3 last:mb-0 " + (item.active ? "bg-primary-soft text-primary-ink" : "hover:bg-background")}>
+                <Icon name={departmentsView ? "apps" : "team"} size={19} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{item.name}</span>
+                  <span className="mt-1 block truncate text-xs text-muted">{item.caption}</span>
+                </span>
+                <Icon name="chevronRight" size={15} className="shrink-0" />
+              </Link>
             ))}
-          </ul>
+          </nav>
+        </div>
+        {!entries.length ? (
+          <div className={surface + " p-8 text-center text-sm text-muted"}>
+            {search ? (departmentsView ? "No department matches this search." : "No team matches this search.") :
+              departmentsView ? "Create a department to start organizing teams." : manage ? "Add a team to a department to get started." : "You are not on a team yet."}
+          </div>
+        ) : departmentsView && department ? (
+          <article className={surface} key={department.id}>
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
+              <div className="min-w-0">
+                <h2 className="m-0 break-words text-xl">{department.name}</h2>
+                <p className="mt-1 text-sm text-muted">{department.description || count(department.teams.length, "team")}</p>
+              </div>
+              <div className="flex gap-2">
+                {!sp.edit && <Link href={link(department.id) + "&edit=1"} className={secondary}>Edit</Link>}
+                {!department.teams.length && <ConfirmForm action={archiveDepartmentAction} label="Remove" triggerClassName={removeStyle}
+                  title={`Remove ${department.name}?`} description="This empty department will move to the archive." confirmLabel="Remove department">
+                  <input type="hidden" name="id" value={department.id} />
+                </ConfirmForm>}
+              </div>
+            </header>
+            {sp.edit === "1" && <form action={updateDepartmentAction} className="grid gap-3 border-b border-border bg-background p-5 text-sm">
+              <input type="hidden" name="id" value={department.id} />
+              <label>Department name<input name="name" required maxLength={80} defaultValue={department.name} className={inputClass} /></label>
+              <label>Description<textarea name="description" defaultValue={department.description ?? ""} className={inputClass} /></label>
+              <div className="flex gap-2">
+                <button className={buttonClass()}>Save changes</button>
+                <Link className={secondary} href={link(department.id)}>Cancel</Link>
+              </div>
+            </form>}
+            {department.teams.map(t => <Link key={t.id} href={"/teams?team=" + t.id} className="flex items-center gap-3 border-b border-border p-5 text-sm hover:bg-background">
+              <Icon name="team" size={18} /><span className="min-w-0 flex-1 break-words font-medium">{t.name}</span>
+              <span className="text-xs text-muted">{count(t.memberCount, "member")}</span><Icon name="chevronRight" size={15} />
+            </Link>)}
+            <p className="p-5 text-sm text-muted">{department.teams.length ? "Only empty departments can be removed." : "No teams yet. Use Add team to create one here."}</p>
+          </article>
+        ) : selected && (
+          <article className={surface + " @container/roster"} key={selected.id}>
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><Icon name="team" size={22} /></span>
+                <div className="min-w-0 break-words">
+                  <h2 className="m-0 text-xl">{selected.name}</h2>
+                  <p className="mt-1 text-sm text-muted">{selected.department} · {count(selected.members.length, "member")}</p>
+                </div>
+              </div>
+              {manage && <div className="flex flex-wrap gap-2">
+                <Link href={`/teams/${selected.id}`} aria-label="Edit team and members" className={secondary}>Edit team</Link>
+                <ConfirmForm action={archiveTeamAction} label="Remove team" triggerClassName={removeStyle} title={`Remove ${selected.name}?`}
+                  description="Move this team to the archive. Members lose access granted only through this team. Employee profiles and work history are kept." confirmLabel="Remove team">
+                  <input type="hidden" name="id" value={selected.id} />
+                </ConfirmForm>
+              </div>}
+            </header>
+            {selected.members.length === 0 ? <p className="p-6 text-sm text-muted">No members yet.{manage && " Use Edit team to add members."}</p> :
+              <table className="w-full table-fixed text-left text-sm">
+                <caption className="sr-only">Members of {selected.name}</caption>
+                <thead><tr className="text-xs">
+                  <th scope="col" className="px-4 py-3">Member</th>
+                  <th scope="col" className="w-20 text-center @[480px]/roster:w-28">Tasks</th>
+                  {manage && <th scope="col" className="w-24 text-center">Action</th>}
+                </tr></thead>
+                <tbody>{selected.members.map(m => <tr key={m.employeeId} className="border-t border-border">
+                  <td className="p-4">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden="true" className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary-ink @[480px]/roster:inline-flex">{m.name.slice(0,1).toUpperCase()}</span>
+                      <div className="min-w-0 [overflow-wrap:anywhere]">
+                        {can(actor,"employees.read") ? <Link className="font-semibold hover:underline" href={"/employees/" + m.employeeId}>{m.name}</Link> : <strong>{m.name}</strong>}
+                        <p className="mt-1 text-xs text-muted">{m.role === "lead" ? "Team lead" : m.designation || "Member"}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="text-center tabular-nums">{m.tasks === null ? "—" : <>{m.open} open<span className="block text-xs text-muted">{m.tasks} total</span></>}</td>
+                  {manage && <td className="text-center">
+                    <ConfirmForm action={removeMemberAction} label="Remove" triggerClassName="min-h-9! border-0! px-2! text-xs text-danger! shadow-none! hover:bg-danger-soft!"
+                      title={`Remove ${m.name} from ${selected.name}?`}
+                      description="This removes only the membership and access granted through it. The employee profile stays active." confirmLabel="Remove member">
+                      <input type="hidden" name="id" value={selected.id} />
+                      <input type="hidden" name="employeeId" value={m.employeeId} />
+                      <input type="hidden" name="overview" value="1" />
+                    </ConfirmForm>
+                  </td>}
+                </tr>)}</tbody>
+              </table>}
+          </article>
         )}
       </section>
-
-      {manage && orgDepartments.length > 0 ? (
-        <details className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)]">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 text-sm font-semibold text-foreground">
-            <span>Manage departments ({orgDepartments.length})</span>
-            <Icon name="chevronDown" size={18} className="text-muted" />
-          </summary>
-          <ul className="m-0 divide-y divide-border border-t border-border p-0">
-            {orgDepartments.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
-                <form action={updateDepartmentAction} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                  <input type="hidden" name="id" value={d.id} />
-                  <label htmlFor={`dept-${d.id}`} className="sr-only">Department name</label>
-                  <input id={`dept-${d.id}`} name="name" required maxLength={80} defaultValue={d.name} className={`${inputClass} min-w-[12rem] max-w-xs`} />
-                  <button type="submit" className={buttonClass("secondary", "min-h-9 px-3 text-xs")}>
-                    Rename
-                  </button>
-                  <span className="text-xs text-muted">{plural(d.teams.length, "team", "teams")}</span>
-                </form>
-                {d.teams.length === 0 ? (
-                  <ConfirmForm
-                    action={archiveDepartmentAction}
-                    label="Archive department"
-                    title={`Archive ${d.name}?`}
-                    description="This empty department will be hidden from active lists."
-                    confirmLabel="Archive department"
-                  >
-                    <input type="hidden" name="id" value={d.id} />
-                  </ConfirmForm>
-                ) : (
-                  <span className="text-xs text-muted">Archive teams first</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
     </div>
   );
 }

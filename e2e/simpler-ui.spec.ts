@@ -12,12 +12,39 @@ test("shell: sidebar by area, page title with breadcrumbs, bell and account kept
   await expect(menu.getByRole("link", { name: "Notifications" })).toHaveCount(0);
   await expect(page.getByRole("banner").getByRole("link", { name: /Notifications/ })).toBeVisible();
 
-  // The current module lists its own pages underneath it; other modules stay collapsed.
+  // Only the current section shows shortcuts.
   await expect(menu.getByRole("link", { name: "My tasks" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Invoices" })).toHaveCount(0);
   await menu.getByRole("link", { name: "Finance", exact: true }).click();
   await menu.getByRole("link", { name: "Invoices" }).click();
   await expect(page).toHaveURL(/\/finance\?tab=invoices/);
+});
+
+test("sidebar stays steady and keeps content visible during a slow tab switch", async ({ page }) => {
+  await login(page, ADMIN);
+  await page.goto("/tasks", { waitUntil: "networkidle" });
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const documents = menu.locator('a[href="/documents"]');
+  const y = (await documents.boundingBox())!.y;
+  const ready = Promise.withResolvers<void>();
+  await page.route("**/documents?*", async route => {
+    await ready.promise;
+    await route.continue();
+  });
+  try {
+    await documents.click({ noWaitAfter: true });
+    await expect(documents.locator("[data-pending]")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
+  } finally {
+    ready.resolve();
+  }
+  await expect(page.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
+  expect((await documents.boundingBox())!.y).toBe(y);
+  await expect(documents.locator("[data-pending]")).toHaveCount(0);
+  await menu.getByRole("link", { name: "Projects", exact: true }).click({ noWaitAfter: true });
+  await menu.getByRole("link", { name: "Tasks", exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(menu.locator("[data-pending]")).toHaveCount(0);
 });
 
 test("tasks: filter pills carry counts, Overdue narrows the list, All brings it back", async ({ page }) => {

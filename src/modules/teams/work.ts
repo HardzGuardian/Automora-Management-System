@@ -21,19 +21,26 @@ export type TeamWork = {
  * their own), and for one chosen team each active member with the tasks assigned to them.
  * Task visibility still follows the viewer's normal task scope.
  */
-export async function getTeamWork(actor: Actor, teamId?: string): Promise<TeamWork> {
+function visibleTeams(actor: Actor) {
   const base = and(eq(teams.companyId, actor.companyId), isNull(teams.archivedAt), isNull(departments.archivedAt));
   const scope = can(actor, "teams.read")
     ? base
     : actor.employeeId
       ? and(base, sql`EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = ${teams.id} AND tm.employee_id = ${actor.employeeId})`)
       : sql`false`;
-  const visible = await db
+  return db
     .select({ id: teams.id, team: teams.name, department: departments.name })
     .from(teams)
     .innerJoin(departments, and(eq(departments.id, teams.departmentId), eq(departments.companyId, teams.companyId)))
-    .where(scope)
-    .orderBy(asc(departments.name), asc(teams.name));
+    .where(scope);
+}
+
+export async function hasVisibleTeam(actor: Actor) {
+  return (await visibleTeams(actor).limit(1)).length > 0;
+}
+
+export async function getTeamWork(actor: Actor, teamId?: string): Promise<TeamWork> {
+  const visible = await visibleTeams(actor).orderBy(asc(departments.name), asc(teams.name));
   const list = visible.map((t) => ({ id: t.id, label: `${t.department}, ${t.team}` }));
   // With no team chosen, open the first team that has someone on it. An empty team first in the list
   // would otherwise make the screen look like it has no data.

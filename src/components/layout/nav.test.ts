@@ -1,3 +1,4 @@
+import { canUseCalendar } from "@/lib/permissions/calendar";
 import { describe, expect, it } from "vitest";
 import { NAV, isActive, visibleNav } from "./nav";
 
@@ -12,7 +13,7 @@ describe("visibleNav", () => {
   });
 
   it("shows a plain employee the universal screens only", () => {
-    expect(labels([])).toEqual(["Dashboard", "Projects", "Tasks", "Calendar", "Documents", "Team"]);
+    expect(visibleNav(new Set(), true).main.map(i => i.label)).toEqual(["Dashboard", "Projects", "Tasks", "Calendar", "Documents", "Team"]);
     expect(visibleNav(new Set()).settings).toBeNull();
   });
 
@@ -31,9 +32,18 @@ describe("visibleNav", () => {
     for (const p of ["settings.read", "roles.read", "users.read", "audit.read"]) expect(visibleNav(new Set([p])).settings?.label).toBe("Settings");
   });
 
-  it("shows everything for a user with every permission", () => {
+  it("checks calendar and archive access by role", () => {
     const all = NAV.flatMap((i) => i.anyOf ?? []);
-    expect(labels(all)).toHaveLength(NAV.length);
+    expect(labels(all)).not.toContain("Calendar");
+    expect(canUseCalendar({ roles: ["Employee"], employeeId: "e" })).toBe(true);
+    expect(canUseCalendar({ roles: ["Employee"], employeeId: null })).toBe(false);
+    expect(canUseCalendar({ roles: ["Super Admin"], employeeId: null })).toBe(true);
+    expect(canUseCalendar({ roles: ["Employee", "Super Admin"], employeeId: "e" })).toBe(true);
+    expect(visibleNav(new Set(all), true, true).main.map(i => i.label)).toContain("Archive");
+    expect(labels(all)).not.toContain("Archive");
+    for (const roles of [["Manager"], ["Employee", "Manager"], []]) {
+      expect(canUseCalendar({ roles, employeeId: "e" })).toBe(false);
+    }
   });
 });
 

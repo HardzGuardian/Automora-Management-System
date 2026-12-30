@@ -23,4 +23,4 @@ export {
   type TeamSummary,
 } from "./service";
 export { employeeTeamsAndWork, listEmptyDepartments, listTeamOverview, type EmployeeTeamsAndWork, type TeamOverview, type TeamOverviewMember } from "./overview";
-export { getTeamWork, type TeamWork, type WorkPerson, type WorkTask } from "./work";
+export { getTeamWork, hasVisibleTeam, type TeamWork, type WorkPerson, type WorkTask } from "./work";

@@ -18,7 +18,10 @@ export function RouteModal({ children }: { children: ReactNode }) {
     <dialog
       ref={ref}
       aria-label="Create"
-      onClose={() => router.back()}
+      onClose={(event) => {
+        // A nested confirmation can close while this editor is still open.
+        if (event.target === event.currentTarget) router.back();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) ref.current?.close(); // a click on the backdrop closes it
       }}

@@ -74,7 +74,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         ]}
       />
 
-      <section aria-label="Notifications" className="rounded-lg border border-border bg-surface">
+      <section aria-label="Notifications" className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--elev-1)]">
         {rows.length === 0 ? (
           <p className="px-5 py-10 text-center text-muted">You are all caught up. New updates show here.</p>
         ) : (
@@ -82,7 +82,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             {rows.map((n) => {
               const l = look(n.type);
               return (
-                <li key={n.id} className={cn("flex flex-wrap items-center gap-3.5 border-t border-border px-5 py-3.5 first:border-t-0", !n.read && "bg-[#f3faf6]")}>
+                <li key={n.id} className={cn("flex flex-wrap items-center gap-3.5 border-t border-border px-5 py-3.5 first:border-t-0", !n.read && "bg-primary-soft/60")}>
                   <span className={cn("inline-flex size-[38px] flex-none items-center justify-center rounded-full", l.cls)}>
                     <Icon name={l.icon} size={18} />
                   </span>

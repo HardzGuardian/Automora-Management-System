@@ -1,3 +1,4 @@
+import { canUseCalendar } from "@/lib/permissions/calendar";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { visibleNav } from "@/components/layout/nav";
@@ -10,11 +11,9 @@ import { getSession } from "@/lib/auth/session";
 import { unreadCount } from "@/modules/notifications";
 
 export default async function WorkspaceLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
-  const actor = await requireActor();
-  const session = await getSession();
-  const { main, settings } = visibleNav(actor.permissions);
+  const [actor, session, flash] = await Promise.all([requireActor(), getSession(), readFlash()]);
+  const { main, settings } = visibleNav(actor.permissions, canUseCalendar(actor), actor.roles.includes("Super Admin"));
   const unread = await unreadCount(actor).catch(() => 0); // a failing badge must never break the page
-  const flash = await readFlash();
   const canCreateTask = actor.permissions.has("tasks.create") && actor.permissions.has("tasks.assign");
 
   return (

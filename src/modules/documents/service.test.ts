@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { files } from "@/db/schema";
 import { readFile } from "@/modules/files";
+import { attachToTask, createTask, removeAttachment } from "@/modules/tasks";
 import { workWorld, MANAGER_KEYS } from "@/test/work";
 import {
   addProjectDocument,
   canAccessProjectDocument,
   docKind,
+  documentLibrary,
   listDocuments,
   listProjectDocuments,
   removeProjectDocument,
@@ -66,6 +68,23 @@ describe("addProjectDocument / listProjectDocuments", () => {
 });
 
 describe("listDocuments (library)", () => {
+  it("classifies project and task files within the viewer's scope", async () => {
+    const { w, member, outsider, project } = await setup();
+    await addProjectDocument(w.manager, project.id, pdf);
+    const task = await createTask(w.manager, { title: "Report", projectId: project.id });
+    const report = await attachToTask(member.actor, task.id, txt);
+    const all = await documentLibrary(member.actor, { page: 1 });
+    expect(all.sources).toEqual({ all: 2, project: 1, task: 1 });
+    expect(all.kinds).toMatchObject({ All: 2, PDF: 1, Docs: 1 });
+    expect((await documentLibrary(outsider.actor, { page: 1 })).total).toBe(0);
+    const filtered = await documentLibrary(member.actor, {
+      page: 1, projectId: project.id, source: "task", kind: "Docs", q: "NOTES",
+    });
+    expect(filtered.rows).toMatchObject([{ name: "notes.txt", owner: "Report", ownerId: task.id }]);
+    await removeAttachment(member.actor, task.id, report.id);
+    expect((await documentLibrary(member.actor, { page: 1, source: "task" })).total).toBe(0);
+  });
+
   it("shows only documents of visible projects, filters by name/project/kind, and counts per kind", async () => {
     const s = await setup();
     const other = await s.w.project({ members: [] });

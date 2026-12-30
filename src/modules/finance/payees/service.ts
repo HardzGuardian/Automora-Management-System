@@ -179,7 +179,7 @@ export async function updatePayee(actor: Actor, payeeId: string, rawInput: Updat
       .update(payees)
       .set({
         ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.type !== undefined ? { type: input.type } : {}),
+        ...(rawInput.type !== undefined ? { type: input.type } : {}),
         ...(input.email !== undefined ? { email: input.email || null } : {}),
         ...(input.phone !== undefined ? { phone: input.phone || null } : {}),
         ...(input.taxId !== undefined ? { taxId: input.taxId || null } : {}),

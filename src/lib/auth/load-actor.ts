@@ -16,24 +16,17 @@ import type { Actor } from "./actor";
 
 /** Builds an Actor from the database. Rejects unknown and suspended users. */
 export async function loadActor(userId: string): Promise<Actor> {
-  const [u] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
+  const [u] = await db.select({
+    id: user.id, companyId: user.companyId, banned: user.banned, banExpires: user.banExpires,
+    timezone: companies.timezone, employeeId: employees.id,
+  }).from(user)
+    .innerJoin(companies, eq(companies.id, user.companyId))
+    .leftJoin(employees, and(eq(employees.userId, user.id), eq(employees.companyId, user.companyId)))
+    .where(eq(user.id, userId)).limit(1);
   if (!u) throw new DomainError("UNAUTHENTICATED", "Not signed in");
 
   const banActive = u.banned === true && (!u.banExpires || u.banExpires > new Date());
   if (banActive) throw new DomainError("FORBIDDEN", "This account is suspended");
-
-  const [company] = await db
-    .select({ timezone: companies.timezone })
-    .from(companies)
-    .where(eq(companies.id, u.companyId))
-    .limit(1);
-  if (!company) throw new DomainError("UNAUTHENTICATED", "Not signed in");
-
-  const [employee] = await db
-    .select({ id: employees.id })
-    .from(employees)
-    .where(and(eq(employees.userId, u.id), eq(employees.companyId, u.companyId)))
-    .limit(1);
 
   const rows = await db
     .select({ role: roles.name, key: permissions.key })
@@ -46,9 +39,9 @@ export async function loadActor(userId: string): Promise<Actor> {
   return {
     userId: u.id,
     companyId: u.companyId,
-    employeeId: employee?.id ?? null,
+    employeeId: u.employeeId,
     roles: [...new Set(rows.map((r) => r.role))],
     permissions: new Set(rows.flatMap((r) => (r.key ? [r.key as PermissionKey] : []))),
-    timezone: company.timezone,
+    timezone: u.timezone,
   };
 }

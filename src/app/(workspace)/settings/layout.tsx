@@ -20,18 +20,18 @@ export default async function SettingsLayout({ children }: { children: ReactNode
     settings && { href: "/settings/numbering", label: "Numbering" },
     settings && { href: "/settings/preferences", label: "Preferences" },
     security && { href: "/settings/audit", label: "Audit log" },
-    actor.roles.includes("Super Admin") && { href: "/settings/recycle-bin", label: "Recycle bin" },
+    actor.roles.includes("Super Admin") && { href: "/archive", label: "Archive" },
     security && { href: "/settings/security", label: "Security" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (
     <div className="flex flex-col gap-5">
       <ControlPanel
         crumbs={[{ label: "Settings" }]}
-        description={<>Company details, people and what each role can do.</>}
+        description={<>Manage company details, access and security.</>}
       />
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <SettingsTabs tabs={tabs} />
-        <div className="min-w-0 flex-[1_1_520px]">{children}</div>
+        <div className="min-w-0">{children}</div>
       </div>
     </div>
   );

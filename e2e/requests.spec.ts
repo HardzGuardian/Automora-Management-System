@@ -35,7 +35,7 @@ test("every list search filters as you type, with no Enter", async ({ page }) =>
     ["/clients", "Search clients"],
     ["/employees", "Search name, email or code"],
     ["/documents", "Search by file name"],
-    ["/teams", "Search teams by name"],
+    ["/teams", "Search teams"],
     ["/settings/users", "Search by name or email"],
     ["/search", "Search projects, tasks, documents"],
   ];
@@ -57,6 +57,16 @@ test("every list search filters as you type, with no Enter", async ({ page }) =>
   await expect(list).not.toContainText("Asha Admin");
   await page.getByPlaceholder("Search name, email or code").fill("");
   await expect(list).toContainText("Asha Admin");
+});
+
+test("project filters update without a document reload", async ({ page }) => {
+  await login(page, ADMIN);
+  await page.goto("/documents", { waitUntil: "networkidle" });
+  const start = await page.evaluate(() => performance.timeOrigin);
+  const project = page.getByLabel("Filter by project");
+  await project.selectOption({ index: 1 });
+  await expect(page).toHaveURL(/project=[a-f0-9-]+/);
+  expect(await page.evaluate(() => performance.timeOrigin)).toEqual(start);
 });
 
 test("employee: adds a task to their own project (to themselves, then to a teammate)", async ({ page }) => {

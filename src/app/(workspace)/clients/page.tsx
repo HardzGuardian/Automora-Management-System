@@ -7,13 +7,13 @@ import { buttonClass } from "@/components/ui/styles";
 import { requireActor } from "@/lib/auth/require-actor";
 import { can } from "@/lib/permissions";
 import { listClients } from "@/modules/clients";
-import { projectsOverview, type ProjectOverviewRow } from "@/modules/projects";
+import { clientProjectStatuses } from "@/modules/projects";
 import { LiveSearch } from "@/components/ui/live-search";
 
 export const metadata = { title: "Clients" };
 
 /** A client reads as Active while any project runs, then On hold, then Completed (design). */
-function clientStatus(projects: ProjectOverviewRow[], own: string, archived: boolean): string {
+function clientStatus(projects: { status: string }[], own: string, archived: boolean): string {
   if (archived) return "Archived"; // an archived client never reads as Active, whatever its projects do
   if (projects.length === 0) return own;
   if (projects.some((p) => p.status === "Active" || p.status === "Planning")) return "Active";
@@ -29,11 +29,16 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const PAGE_SIZE = 25;
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
-  const [{ rows: clients, total }, projects] = await Promise.all([listClients(actor, { page, pageSize: PAGE_SIZE, search: sp.q, status: sp.status === "Active" ? "Active" : undefined, archivedOnly: sp.archived === "1" }), projectsOverview(actor)]);
+  const [{ rows: clients, total }, projects] = await Promise.all([listClients(actor, { page, pageSize: PAGE_SIZE, search: sp.q, status: sp.status === "Active" ? "Active" : undefined, archivedOnly: sp.archived === "1" }), clientProjectStatuses(actor)]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (n: number) => `/clients?${new URLSearchParams({ ...(sp.status === "Active" ? { status: "Active" } : {}), ...(sp.q ? { q: sp.q } : {}), ...(sp.archived === "1" ? { archived: "1" } : {}), page: String(n) }).toString()}`;
-  const byClient = new Map<string, ProjectOverviewRow[]>();
-  for (const p of projects) if (p.clientId) byClient.set(p.clientId, [...(byClient.get(p.clientId) ?? []), p]);
+  const byClient = new Map<string, { status: string }[]>();
+  for (const p of projects) {
+    if (!p.clientId) continue;
+    const group = byClient.get(p.clientId) ?? [];
+    group.push(p);
+    byClient.set(p.clientId, group);
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -68,14 +73,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         {clients.length === 0 ? (
           <p className="rounded-2xl border border-border bg-surface px-6 py-10 text-center text-sm text-muted">{sp.q ? "No clients match this search." : "No clients yet."}</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--elev-1)]">
             {clients.map((c) => {
               const list = byClient.get(c.id) ?? [];
               const status = clientStatus(list, c.status, c.archived);
               return (
-                <li key={c.id} className="overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-primary/40">
+                <li key={c.id} className="min-w-0 bg-surface transition-colors hover:bg-primary-soft/50">
                   <div className="relative min-w-0 flex-1">
-                    <div className="relative flex min-h-[68px] flex-wrap items-center gap-3.5 pl-5 py-4 pr-5 hover:bg-primary-soft">
+                    <div className="relative flex min-h-[68px] flex-wrap items-center gap-3.5 pl-5 py-4 pr-5 hover:bg-primary-soft/50">
                       <span aria-hidden="true" className="inline-flex size-10 flex-none items-center justify-center rounded-lg bg-primary-soft font-bold text-primary-ink">
                         {c.name.slice(0, 1).toUpperCase()}
                       </span>

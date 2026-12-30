@@ -152,9 +152,11 @@ const withChildren = (i: NavItem, permissions: ReadonlySet<string>): NavItem => 
   return { ...i, children: kids.length > 1 ? kids : undefined };
 };
 
-export function visibleNav(permissions: ReadonlySet<string>): { main: NavItem[]; settings: NavItem | null } {
+export function visibleNav(permissions: ReadonlySet<string>, calendar = false, archive = false): { main: NavItem[]; settings: NavItem | null } {
+  const main = NAV.filter((i) => (calendar || i.href !== "/calendar") && allowed(i, permissions)).map((i) => withChildren(asSeen(i, permissions), permissions));
+  if (archive) main.push({ href: "/archive", label: "Archive", icon: "archived", group: "Workspace" });
   return {
-    main: NAV.filter((i) => allowed(i, permissions)).map((i) => withChildren(asSeen(i, permissions), permissions)),
+    main,
     settings: allowed(SETTINGS_ITEM, permissions) ? SETTINGS_ITEM : null,
   };
 }

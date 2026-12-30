@@ -79,10 +79,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-md border border-border bg-surface">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+      <div className="@container min-w-0 rounded-xl border border-border bg-surface shadow-[var(--elev-1)]">
+        <table className="w-full text-left text-sm @max-[48rem]:block">
           <caption className="sr-only">Users and their roles</caption>
-          <thead className="border-b border-border text-xs uppercase text-muted">
+          <thead className="@max-[48rem]:sr-only border-b border-border text-xs uppercase text-muted">
             <tr>
               <th scope="col" className="px-3 py-2">User</th>
               <th scope="col" className="px-3 py-2">Status</th>
@@ -90,7 +90,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <th scope="col" className="px-3 py-2">Roles</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="@max-[48rem]:block">
             {list.items.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-3 py-6 text-center text-muted">
@@ -102,11 +102,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               const assigned = new Set(u.roles.map((r) => r.id));
               const available = allRoles.filter((r) => !assigned.has(r.id));
               return (
-                <tr key={u.id} className="border-b border-border align-top last:border-0">
+                <tr key={u.id} className="border-b border-border align-top last:border-0 @max-[48rem]:grid @max-[48rem]:grid-cols-[minmax(0,1fr)_auto] @max-[48rem]:py-2">
                   <td className="px-3 py-3">
-                    <div className="font-medium">{u.name}</div>
+                    <div className="break-words font-semibold">{u.name}</div>
                     <div className="break-all text-xs text-muted">{u.email}</div>
-                    {u.employeeName ? <div className="text-xs text-muted">Employee: {u.employeeName}</div> : null}
+                    {u.employeeName && u.employeeName !== u.name ? <div className="text-xs text-muted">Employee: {u.employeeName}</div> : null}
                   </td>
                   <td className="px-3 py-3">
                     <StatusBadge status={u.banned ? "Suspended" : "Active"} />
@@ -133,10 +133,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                       )
                     ) : null}
                   </td>
-                  <td className="px-3 py-3 text-muted">
+                  <td className="px-3 py-3 text-muted @max-[48rem]:col-span-full @max-[48rem]:py-1 @max-[48rem]:text-xs">
+                    <span aria-hidden="true" className="@[48rem]:hidden">Last sign-in · </span>
                     {u.lastLoginAt ? `${u.lastLoginAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "Never"}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 @max-[48rem]:col-span-full">
+                    <span aria-hidden="true" className="mb-2 block text-xs font-semibold text-muted @[48rem]:hidden">Roles</span>
                     <ul className="flex flex-col gap-2">
                       {u.roles.length === 0 ? <li className="text-muted">No roles</li> : null}
                       {u.roles.map((r) => (

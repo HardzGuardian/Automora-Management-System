@@ -1,5 +1,6 @@
 export {
   DOC_KINDS,
+  documentLibrary,
   addProjectDocument,
   canAccessProjectDocument,
   countProjectDocuments,

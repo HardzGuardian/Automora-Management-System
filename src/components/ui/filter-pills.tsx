@@ -6,7 +6,7 @@ export type Pill = { label: string; href: string; count?: number; active: boolea
 /** Round filter pills with counts (design). They are links, so a filter is a shareable URL. */
 export function FilterPills({ label, pills }: { label: string; pills: Pill[] }) {
   return (
-    <nav aria-label={label} className="flex max-w-full flex-wrap items-center gap-1">
+    <nav aria-label={label} className="flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-surface p-1">
       {pills.map((p) => (
         <Link
           key={p.label}
@@ -16,7 +16,7 @@ export function FilterPills({ label, pills }: { label: string; pills: Pill[] }) 
             "inline-flex h-9 items-center gap-1.5 rounded-lg px-2 sm:px-3 text-[13px] font-medium transition-colors",
             p.active
               ? "bg-primary-soft text-primary-ink font-semibold"
-              : "text-muted hover:bg-surface hover:text-foreground",
+              : "text-muted hover:bg-background hover:text-foreground",
           )}
         >
           {p.label}

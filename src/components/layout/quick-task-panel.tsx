@@ -83,7 +83,7 @@ export function QuickTaskButton({ actions, showLabel }: { actions: QuickTaskActi
 
   return (
     <>
-      <button type="button" onClick={open} className={cn(buttonClass("primary"), "min-h-10 gap-1.5 rounded-full px-3 sm:px-4")}>
+      <button type="button" onClick={open} className={cn(buttonClass("primary"), "min-h-10 shrink-0 gap-1.5 whitespace-nowrap px-3 sm:px-4")}>
         <Icon name="plus" size={17} strokeWidth={2.4} />
         <span className={showLabel ? undefined : "sr-only sm:not-sr-only"}>New task</span>
       </button>

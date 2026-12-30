@@ -136,7 +136,7 @@ test("employee: a team member sees teammates but only their own tasks", async ({
   await login(page, EMPLOYEE);
   await page.goto("/teams");
   const teams = page.getByRole("region", { name: "Teams" });
-  await teams.locator("details", { has: page.getByText("Team A", { exact: true }) }).locator("summary").click();
+  await expect(teams.getByRole("heading", { name: "Team A" })).toBeVisible();
   const asha = teams.getByRole("row", { name: /Asha Admin/ });
   await expect(asha).toBeVisible(); // teammates are listed
   await expect(asha).toContainText("—"); // but not their task count

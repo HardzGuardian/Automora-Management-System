@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { getWorkload } from "@/modules/employees";
 import { workWorld } from "@/test/work";
-import { listTasks } from "./queries";
+import { listTasks, taskTabCounts } from "./queries";
 
 // D1-31: dashboard-critical queries stay fast at ~10k tasks. Bounds are deliberately generous
 // (CI machines vary); on a developer machine each is a few milliseconds (see EXPLAIN notes in docs).
@@ -39,6 +39,18 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("query performance at ~10k tasks", () => {
+  it("counts tabs with the same scope and filters as the list", async () => {
+    const { value, ms } = await timed(() => taskTabCounts(w.manager, {}));
+    expect(value.all).toBe(N);
+    expect(value.archived).toBe(0);
+    expect(ms).toBeLessThan(BOUND_MS);
+    const counts = await taskTabCounts(worker.actor, { search: "Perf task 7" });
+    const mine = await listTasks(worker.actor, { view: "mine", search: "Perf task 7" });
+    expect(counts.mine).toBe(mine.total);
+    expect(counts.all).toBe(mine.total);
+    expect(counts.archived).toBe(0);
+  });
+
   it("all-tasks list (default sort) returns a page quickly with the right total", async () => {
     const { value, ms } = await timed(() => listTasks(w.manager, { view: "all", pageSize: 25 }));
     expect(value.total).toBe(N);

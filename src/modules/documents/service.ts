@@ -1,15 +1,16 @@
 import "server-only";
-import { and, count, desc, eq, ilike, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { unionAll } from "drizzle-orm/pg-core";
 import { db, withTransaction } from "@/db";
-import { files, projectDocuments, projects, user } from "@/db/schema";
+import { files, projectDocuments, projects, taskAttachments, tasks, user } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { DomainError } from "@/lib/errors";
-import { requirePermission, projectScope } from "@/lib/permissions";
+import { requirePermission, projectScope, taskScope } from "@/lib/permissions";
 import { audit } from "@/modules/audit";
 import { purgeObjects, removeFileRow, saveUpload, type FileAccessChecker } from "@/modules/files";
 import { loadProject, notifyProjectMembers } from "@/modules/projects";
 
-/** The four groups the Documents screen filters by. */
+/** File types shared by project documents and task attachments. */
 export const DOC_KINDS = ["PDF", "Docs", "Sheets", "PPTX", "Images"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
@@ -85,6 +86,65 @@ export async function listDocuments(
   const kindCounts = { All: all.length, PDF: 0, Docs: 0, Sheets: 0, PPTX: 0, Images: 0 };
   for (const r of all) kindCounts[docKind(r.mime)]++;
   return { rows: rows.map(toDTO), kindCounts };
+}
+
+export async function documentLibrary(actor: Actor, filters: {
+  q?: string; projectId?: string; source?: "project" | "task"; kind?: DocKind; page: number;
+}) {
+  const fields = {
+    fileId: files.id, name: files.originalName, mime: files.mimeType, size: files.sizeBytes,
+    uploadedBy: user.name,
+  };
+  const projectFiles = db.select({
+    ...fields, source: sql<string>`'project'`.as("source"),
+    ownerId: sql<string>`${projects.id}`.as("owner_id"),
+    owner: sql<string>`${projects.name}`.as("owner_name"),
+    createdAt: projectDocuments.createdAt,
+  }).from(projectDocuments)
+    .innerJoin(projects, and(eq(projects.id, projectDocuments.projectId), eq(projects.companyId, projectDocuments.companyId)))
+    .innerJoin(files, and(eq(files.id, projectDocuments.fileId), eq(files.companyId, projectDocuments.companyId)))
+    .leftJoin(user, eq(user.id, files.uploadedBy))
+    .where(and(projectScope(actor), isNull(projectDocuments.deletedAt), isNull(projects.archivedAt),
+      filters.projectId ? eq(projects.id, filters.projectId) : undefined));
+  const taskFiles = db.select({
+    ...fields, source: sql<string>`'task'`.as("source"),
+    ownerId: sql<string>`${tasks.id}`.as("owner_id"),
+    owner: sql<string>`${tasks.title}`.as("owner_name"),
+    createdAt: taskAttachments.createdAt,
+  }).from(taskAttachments)
+    .innerJoin(tasks, and(eq(tasks.id, taskAttachments.taskId), eq(tasks.companyId, taskAttachments.companyId)))
+    .innerJoin(files, and(eq(files.id, taskAttachments.fileId), eq(files.companyId, taskAttachments.companyId)))
+    .leftJoin(user, eq(user.id, files.uploadedBy))
+    .where(and(taskScope(actor), isNull(taskAttachments.deletedAt), isNull(tasks.archivedAt),
+      filters.projectId ? eq(tasks.projectId, filters.projectId) : undefined));
+
+  const library = unionAll(projectFiles, taskFiles).as("library");
+  const search = filters.q?.trim() ? ilike(library.name, `%${escapeLike(filters.q.trim())}%`) : undefined;
+  const groups = await db.select({ source: library.source, mime: library.mime, total: count() })
+    .from(library).where(search).groupBy(library.source, library.mime);
+  const sources = { all: 0, task: 0, project: 0 };
+  const kinds = { All: 0, PDF: 0, Docs: 0, Sheets: 0, PPTX: 0, Images: 0 };
+  const mimes: string[] = [];
+  for (const group of groups) {
+    const kind = docKind(group.mime);
+    if (!filters.kind || filters.kind === kind) {
+      sources.all += group.total;
+      sources[group.source === "task" ? "task" : "project"] += group.total;
+      mimes.push(group.mime);
+    }
+    if (!filters.source || filters.source === group.source) {
+      kinds.All += group.total;
+      kinds[kind] += group.total;
+    }
+  }
+  const total = sources[filters.source ?? "all"];
+  const pages = Math.ceil(total / 30);
+  const page = Math.max(1, Math.min(filters.page, pages));
+  const rows = total ? await db.select().from(library).where(and(search,
+    filters.source ? eq(library.source, filters.source) : undefined,
+    filters.kind ? inArray(library.mime, mimes) : undefined))
+    .orderBy(desc(library.createdAt), desc(library.fileId)).limit(30).offset((page - 1) * 30) : [];
+  return { rows, sources, kinds, total, page, pages };
 }
 
 export async function listProjectDocuments(actor: Actor, projectId: string): Promise<DocumentDTO[]> {

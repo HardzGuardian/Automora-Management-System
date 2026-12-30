@@ -1,12 +1,15 @@
+import { canUseCalendar } from "@/lib/permissions/calendar";
+import { DomainError } from "@/lib/errors";
 import "server-only";
 import { and, asc, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { employees, files, projects, taskAssignees, taskAttachments, taskComments, tasks, user } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
-import { can, projectScope, taskScope } from "@/lib/permissions";
+import { projectScope, taskScope } from "@/lib/permissions";
 
 export async function calendarWork(actor: Actor, month: string) {
-  const mine = can(actor, "tasks.read.all") ? undefined : sql`exists (
+  if (!canUseCalendar(actor)) throw new DomainError("FORBIDDEN", "Calendar access requires an employee or administrator account.");
+  const mine = actor.roles.includes("Super Admin") ? undefined : sql`exists (
     select 1 from task_assignees a where a.task_id = ${tasks.id} and a.employee_id = ${actor.employeeId}
   )`;
   const visible = and(taskScope(actor), mine, isNull(tasks.archivedAt));
@@ -16,11 +19,13 @@ export async function calendarWork(actor: Actor, month: string) {
   const [work, deadlines, notes, documents] = await Promise.all([
     db.select({
       id: tasks.id, title: tasks.title, code: tasks.taskCode, status: tasks.status,
+      completedAt: tasks.completedAt, completedDay: localDate(sql`${tasks.completedAt}`),
+      completedBy: user.name,
       start: tasks.startDate, due: tasks.dueDate, project: projects.name,
       people: sql<string | null>`(select string_agg(distinct ${employees.fullName}, ', ')
         from ${taskAssignees} join ${employees} on ${employees.id} = ${taskAssignees.employeeId}
         where ${taskAssignees.taskId} = ${tasks.id} and ${employees.companyId} = ${actor.companyId})`,
-    }).from(tasks).leftJoin(projects, and(eq(tasks.projectId, projects.id), projectScope(actor)))
+    }).from(tasks).leftJoin(user, and(eq(user.id, tasks.completedBy), eq(user.companyId, actor.companyId))).leftJoin(projects, and(eq(tasks.projectId, projects.id), projectScope(actor)))
       .where(visible).orderBy(asc(tasks.dueDate), asc(tasks.title)),
     db.select({ id: projects.id, title: projects.name, due: projects.dueDate, status: projects.status })
       .from(projects).where(and(projectScope(actor), isNull(projects.archivedAt))).orderBy(asc(projects.name)),

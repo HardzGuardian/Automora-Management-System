@@ -23,14 +23,14 @@ const nullable = (v: FormDataEntryValue | null) => (str(v).trim() === "" ? null 
 const role = z.enum(["lead", "member"]).catch("member");
 
 function back(path: string, message?: string): never {
-  redirect(message ? `${path}?error=${encodeURIComponent(message)}` : path);
+  redirect(message ? `${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}` : path);
 }
 
 export async function createDepartmentAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
   const r = await toActionResult(() => createDepartment(actor, { name: str(fd.get("name")), description: nullable(fd.get("description")) }));
   revalidatePath("/teams");
-  back("/teams", r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
+  back(r.ok ? `/teams?tab=departments&department=${r.data.id}` : "/teams?tab=departments", r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
 }
 
 export async function updateDepartmentAction(fd: FormData): Promise<void> {
@@ -38,14 +38,14 @@ export async function updateDepartmentAction(fd: FormData): Promise<void> {
   const id = uuid.parse(fd.get("id"));
   const r = await toActionResult(() => updateDepartment(actor, id, { name: str(fd.get("name")), description: nullable(fd.get("description")) }));
   revalidatePath("/teams");
-  back("/teams", r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
+  back(`/teams?tab=departments&department=${id}${r.ok ? "" : "&edit=1"}`, r.ok ? undefined : (r.error.fieldErrors?.name?.[0] ?? r.error.message));
 }
 
 export async function archiveDepartmentAction(fd: FormData): Promise<void> {
   const actor = await requireActor();
   const r = await toActionResult(() => archiveDepartment(actor, uuid.parse(fd.get("id"))));
   revalidatePath("/teams");
-  back("/teams", r.ok ? undefined : r.error.message);
+  back("/teams?tab=departments", r.ok ? undefined : r.error.message);
 }
 
 export async function createTeamAction(fd: FormData): Promise<void> {
@@ -67,7 +67,7 @@ export async function createTeamAction(fd: FormData): Promise<void> {
   }
   revalidatePath("/teams");
   revalidatePath("/my-tasks");
-  back("/teams", problem ? `The team was created, but not everyone could be added: ${problem}` : undefined);
+  back(`/teams?team=${r.data.id}`, problem ? `The team was created, but not everyone could be added: ${problem}` : undefined);
 }
 
 export async function updateTeamAction(fd: FormData): Promise<void> {
@@ -104,6 +104,8 @@ export async function removeMemberAction(fd: FormData): Promise<void> {
   const r = await toActionResult(() => removeTeamMember(actor, id, uuid.parse(fd.get("employeeId"))));
   revalidatePath(`/teams/${id}`);
   revalidatePath("/my-tasks");
+  revalidatePath("/teams");
+  if (fd.get("overview") === "1") back(`/teams?team=${id}`, r.ok ? undefined : r.error.message);
   back(`/teams/${id}`, r.ok ? undefined : r.error.message);
 }
 

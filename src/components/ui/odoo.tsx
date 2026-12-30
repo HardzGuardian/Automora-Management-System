@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkProgress } from "./link-progress";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Icon, type IconName } from "./icons";
@@ -32,7 +33,7 @@ export function Breadcrumbs({ crumbs, heading = true }: { crumbs: Crumb[]; headi
           </li>
         ))}
         {last ? (
-          <li className={cn("min-w-0", parents && "basis-full")} aria-current="page">
+          <li className={cn("min-w-0", parents && heading && "basis-full")} aria-current="page">
             {heading ? (
               <h1 className="m-0 truncate text-[1.6rem] font-semibold leading-8 tracking-tight text-foreground">{last.label}</h1>
             ) : (
@@ -47,6 +48,8 @@ export function Breadcrumbs({ crumbs, heading = true }: { crumbs: Crumb[]; headi
 
 /** The accent chip beside a page title, chosen from the area the page belongs to. */
 const AREA: Record<string, { icon: IconName; chip: string }> = {
+  "Work calendar": { icon: "calendar", chip: "bg-primary-soft text-primary-ink" },
+  Archive: { icon: "archived", chip: "bg-primary-soft text-primary-ink" },
   Dashboard: { icon: "dashboard", chip: "bg-[var(--tone-green-soft)] text-[var(--tone-green)]" },
   Projects: { icon: "projects", chip: "bg-[var(--tone-blue-soft)] text-[var(--tone-blue)]" },
   Tasks: { icon: "tasks", chip: "bg-[var(--tone-green-soft)] text-[var(--tone-green)]" },
@@ -73,7 +76,7 @@ export type ViewItem = { key: string; label: string; icon: IconName; href: strin
 /** List / Kanban / Calendar switcher: icon buttons, the label is read out and shown on hover. */
 export function ViewSwitcher({ label = "View", items }: { label?: string; items: ViewItem[] }) {
   return (
-    <nav aria-label={label} className="inline-flex overflow-hidden rounded-md border border-field bg-surface">
+    <nav aria-label={label} className="inline-flex gap-1 rounded-lg bg-background p-1">
       {items.map((v) => (
         <Link
           key={v.key}
@@ -81,12 +84,12 @@ export function ViewSwitcher({ label = "View", items }: { label?: string; items:
           title={v.label}
           aria-current={v.active ? "page" : undefined}
           className={cn(
-            "inline-flex size-9 items-center justify-center border-l border-field first:border-l-0",
-            v.active ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-background hover:text-foreground",
+            "inline-flex min-h-8 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold",
+            v.active ? "bg-surface text-primary-ink shadow-[var(--elev-2)]" : "text-muted hover:bg-background hover:text-foreground",
           )}
         >
           <Icon name={v.icon} size={17} />
-          <span className="sr-only">{v.label}</span>
+          <span className="max-xl:sr-only">{v.label}</span>
         </Link>
       ))}
     </nav>
@@ -153,11 +156,11 @@ export function ControlPanel({
   const row2 = filters || pager || views;
   const area = AREA[crumbs[0]?.label ?? ""];
   return (
-    <section data-control-panel aria-label="Control panel" className="mb-2">
+    <section data-control-panel aria-label="Control panel" className="mb-1">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_140px] items-center gap-3">
           {area ? (
-            <span aria-hidden="true" data-area-chip className={cn("hidden size-10 flex-none sm:inline-flex items-center justify-center rounded-xl", area.chip)}>
+            <span aria-hidden="true" data-area-chip className={cn("hidden size-11 flex-none sm:inline-flex items-center justify-center rounded-xl", area.chip)}>
               <Icon name={area.icon} size={22} />
             </span>
           ) : null}
@@ -168,10 +171,10 @@ export function ControlPanel({
         </div>
         {search ? <div className="order-last w-full min-w-0 md:order-none md:w-[min(360px,38%)]">{search}</div> : null}
         {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
-        {aside ? <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full sm:ml-auto">{aside}</div> : null}
+        {aside ? <div className="flex max-w-full flex-wrap items-center gap-2.5 sm:ml-auto">{aside}</div> : null}
       </div>
       {row2 ? (
-        <div className="mt-5">
+        <div className="mt-4 rounded-xl border border-border bg-surface p-2 shadow-[var(--elev-1)]">
           <div className="flex flex-wrap items-center gap-2.5">
             {filters}
             {pager || views ? <div className="ml-auto flex items-center gap-2">{pager}{views}</div> : null}
@@ -186,19 +189,19 @@ export function ControlPanel({
 
 export type Stage = { key: string; label: string; state: "done" | "current" | "todo"; control?: ReactNode };
 
-/** Classes for one stage chevron; pages that let you click a stage render a button with these classes. */
+/** Classes for one stage; pages that let you click a stage render a button with these classes. */
 export function stageClass(state: Stage["state"], clickable = false): string {
   return cn(
-    "relative -ml-2 inline-flex h-8 items-center whitespace-nowrap pl-5 pr-4 text-[12.5px] font-medium [clip-path:polygon(0_0,calc(100%-10px)_0,100%_50%,calc(100%-10px)_100%,0_100%,10px_50%)] first:ml-0 first:pl-4 first:[clip-path:polygon(0_0,calc(100%-10px)_0,100%_50%,calc(100%-10px)_100%,0_100%)]",
-    state === "current" ? "bg-primary text-white" : state === "done" ? "bg-primary-soft text-primary-ink" : "bg-[#eceeec] text-body",
-    clickable && state !== "current" && "cursor-pointer hover:bg-[#dfe5e0]",
+    "inline-flex min-h-8 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-medium",
+    state === "current" ? "bg-primary text-white" : state === "done" ? "bg-primary-soft text-primary-ink" : "bg-background text-muted",
+    clickable && state !== "current" && "cursor-pointer hover:bg-primary-soft",
   );
 }
 
 /** Odoo's status bar: the stages in order, the current one highlighted. A stage with a `control` can be clicked. */
 export function StatusBar({ label = "Stage", stages }: { label?: string; stages: Stage[] }) {
   return (
-    <ol aria-label={label} className="m-0 flex list-none flex-wrap items-center p-0">
+    <ol aria-label={label} className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
       {stages.map((s) => (
         <li key={s.key} className="flex" aria-current={s.state === "current" ? "step" : undefined}>
           {s.control ?? <span className={stageClass(s.state)}>{s.label}</span>}
@@ -236,7 +239,7 @@ export function FormView({
           {actions || statusbar ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-b-0 border-border bg-surface px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">{actions}</div>
-              {statusbar ? <div className="ml-auto">{statusbar}</div> : null}
+              {statusbar ? <div className="min-w-0 sm:ml-auto">{statusbar}</div> : null}
             </div>
           ) : null}
           <article
@@ -326,18 +329,19 @@ export type NotebookTab = { key: string; label: string; href: string; active: bo
 /** The notebook tabs under a record's fields. They are links, so every tab has its own URL. */
 export function NotebookTabs({ label, tabs }: { label: string; tabs: NotebookTab[] }) {
   return (
-    <nav aria-label={label} className="mb-4 mt-6 flex overflow-x-auto border-b border-border">
+    <nav aria-label={label} className="mb-5 mt-6 flex flex-wrap gap-1 border-b border-border">
       {tabs.map((t) => (
         <Link
           key={t.key}
           href={t.href}
           aria-current={t.active ? "page" : undefined}
           className={cn(
-            "-mb-px inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 text-sm font-medium",
-            t.active ? "border-primary text-primary-ink" : "border-transparent text-muted hover:border-field hover:text-foreground",
+              "relative -mb-px inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-[13px] sm:px-4 sm:text-sm font-medium",
+            t.active ? "border-primary text-primary-ink bg-primary-soft rounded-t-lg" : "border-transparent text-muted hover:border-field hover:text-foreground",
           )}
         >
           {t.label}
+            <LinkProgress />
           {t.count !== undefined ? <span className="rounded-full bg-background px-1.5 text-xs tabular-nums text-muted">{t.count}</span> : null}
         </Link>
       ))}

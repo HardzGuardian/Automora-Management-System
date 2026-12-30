@@ -69,7 +69,7 @@ export function FinanceSubnav({
     },
     {
       key: "reports",
-      label: "Reports",
+      label: "Finance reports",
       href: "/finance-reports",
       show: can(actor, "finance.reports.read"),
     },
@@ -77,16 +77,16 @@ export function FinanceSubnav({
   const items = candidates.filter((i) => i.show);
 
   return (
-    <nav aria-label="Finance workspaces" className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-surface p-1.5">
+    <nav aria-label="Finance workspaces" className="grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-4 rounded-xl border border-border bg-surface p-2 shadow-[var(--elev-1)]">
       {items.map((item) => (
         <Link
           key={item.key}
           href={item.href}
           aria-current={item.key === current ? "page" : undefined}
           className={cn(
-            "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+            "inline-flex min-h-9 items-center justify-center text-center rounded-lg px-2 py-2 text-[13px] font-medium transition-colors",
             item.key === current
-              ? "bg-primary text-white"
+              ? "bg-primary-soft font-semibold text-primary-ink"
               : "text-body hover:bg-background hover:text-foreground",
           )}
         >

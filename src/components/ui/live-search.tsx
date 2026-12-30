@@ -38,8 +38,9 @@ export function LiveSearch({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const apply = (text: string) => {
-    const next = new URLSearchParams(current.toString());
     const q = text.trim();
+    if (q === (current.get(name) ?? "")) return;
+    const next = new URLSearchParams(current.toString());
     if (q) next.set(name, q);
     else next.delete(name);
     next.delete("page");

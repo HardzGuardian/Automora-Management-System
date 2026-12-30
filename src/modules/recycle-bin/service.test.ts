@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { ALL_PERMISSION_KEYS } from "@/lib/permissions";
+import { archiveExpense, createExpense, createExpenseCategory, createPayee, listPayees, updatePayee } from "@/modules/finance";
 import { archiveClient } from "@/modules/clients";
 import { archiveTask, createTask, getTask } from "@/modules/tasks";
 import { addComment, deleteComment, listComments } from "@/modules/tasks";
@@ -7,6 +10,24 @@ import { MANAGER_KEYS, workWorld } from "@/test/work";
 import { listRecycleBin, restoreRecycleItem } from "./service";
 
 describe("admin recycle bin", () => {
+  it("restores money records without changing the payee type", async () => {
+    const w = await workWorld([...ALL_PERMISSION_KEYS]);
+    const admin = { ...w.manager, roles: ["Super Admin"] };
+    const category = await createExpenseCategory(admin, { name: "Hosting" });
+    const payee = await createPayee(admin, { name: "Provider", type: "subscription" });
+    const expense = await createExpense(admin, {
+      categoryId: category.id, description: "Hosting", payee: "Provider", payeeId: payee.id,
+      expenseDate: "2026-03-05", total: "500.00", idempotencyKey: randomUUID(), fundingSource: "company_account",
+    });
+    await archiveExpense(admin, expense.id);
+    await updatePayee(admin, payee.id, { isActive: false });
+    expect((await listRecycleBin(admin)).map(item => item.type).sort()).toEqual(["expense", "payee"]);
+    await restoreRecycleItem(admin, "payee", payee.id);
+    await restoreRecycleItem(admin, "expense", expense.id);
+    expect(await listRecycleBin(admin)).toEqual([]);
+    expect((await listPayees(admin)).find(p => p.id === payee.id)?.type).toBe("subscription");
+  });
+
   it("keeps archived records, isolates companies, and restores them only for admins", async () => {
     const keys = [...MANAGER_KEYS, "clients.archive", "teams.manage", "teams.read"] as const;
     const w = await workWorld([...keys]);

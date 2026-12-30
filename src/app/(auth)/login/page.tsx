@@ -16,8 +16,8 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Welcome back"
-      description="Sign in with the email your admin invited."
-      footer="New here? There is no sign-up. Ask an admin to invite you, then use the link in your email."
+      description="Use your work email to sign in to Automora."
+      footer="Need access? Ask your administrator for an invitation."
     >
       {activated ? <AuthAlert tone="success">Account activated. You can sign in now.</AuthAlert> : null}
       <LoginForm />

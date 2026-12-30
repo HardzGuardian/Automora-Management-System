@@ -45,7 +45,7 @@ async function main() {
     return { user: u, employee: e };
   };
   const admin = await mkUser(ADMIN_EMAIL, "Asha Admin", ALL_PERMISSION_KEYS, "Super Admin");
-  const emp = await mkUser(EMPLOYEE_EMAIL, "Ravi Employee", SYSTEM_ROLES.Employee, "Employee (e2e)");
+  const emp = await mkUser(EMPLOYEE_EMAIL, "Ravi Employee", SYSTEM_ROLES.Employee, "Employee");
 
   const a = await loadActor(admin.user.id);
   const today = todayInTz(a.timezone);

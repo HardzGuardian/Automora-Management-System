@@ -13,7 +13,7 @@ import {
   listPartnerEligibleEmployees,
   getPartnerClaimSummary,
 } from "@/modules/finance";
-import { projectsOverview } from "@/modules/projects";
+import { projectOptions } from "@/modules/projects";
 import { FinanceActionForm } from "../_components/finance-action-form";
 import { FinanceSubnav } from "../_components/finance-subnav";
 import { money } from "../../invoices/_components/finance-ui";
@@ -38,7 +38,7 @@ export default async function PartnerClaimsPage() {
     getPartnerClaimSummary(actor),
     listPartnerEligibleEmployees(actor),
     listExpenseCategories(actor).catch(() => []),
-    projectsOverview(actor).catch(() => []),
+    projectOptions(actor).catch(() => []),
     listFinancialAccounts(actor).catch(() => []),
   ]);
   const currency = accounts[0]?.currency ?? "INR";

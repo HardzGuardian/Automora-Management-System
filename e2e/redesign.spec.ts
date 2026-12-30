@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, EMPLOYEE, login } from "./helpers";
+import { ADMIN, EMPLOYEE, expectNoPageOverflow, login } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -30,6 +30,17 @@ test("new project: details, a reference document and a team; the document shows 
   await page.getByLabel("Search documents").fill("brief");
   const row = page.getByRole("listitem").filter({ hasText: name });
   await expect(row).toContainText("brief.pdf");
+  await expect(page).toHaveURL(/q=brief/);
+  await page.getByRole("navigation", { name: "File type" }).getByRole("link", { name: /PDFs/ }).click();
+  await expect(page).toHaveURL(/type=PDF/);
+  await expect(row).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("link", { name: /^Task attachments/ }).click();
+  await expect(row).toHaveCount(0);
+  await expectNoPageOverflow(page);
+  await page.getByRole("link", { name: /^Project files/ }).click();
+  await expect(row).toBeVisible();
+  await expectNoPageOverflow(page);
   const res = await page.request.get((await row.getByRole("link", { name: /Download/ }).getAttribute("href"))!);
   expect(res.status()).toBe(200);
   expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
@@ -70,7 +81,7 @@ test("team page lists teams; opening one shows members with task counts; search 
   await expect(page.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Manage teams" })).toHaveCount(0);
   const teams = page.getByRole("region", { name: "Teams" });
-  await teams.locator("summary").first().click();
+  await expect(teams.getByRole("navigation", { name: "Teams directory" })).toBeVisible();
   await expect(teams.getByRole("row", { name: /Ravi Employee/ })).toContainText(/[0-9]/);
   await page.getByLabel("Search teams").fill("zzz-no-such-team");
   await expect(page.getByText(/No team matches/)).toBeVisible();
@@ -155,9 +166,8 @@ test("projects without team, team archive, quotation PDF 200, and employee setti
   await page.getByRole("button", { name: "Create team" }).click();
   await page.waitForURL(/\/teams/);
   const teamsRegion = page.getByRole("region", { name: "Teams" });
-  const card = teamsRegion.locator("li").filter({ hasText: tempTeamName });
-  await card.locator("summary").click();
-  await card.getByRole("link", { name: "Edit team and members" }).click();
+  await teamsRegion.getByRole("link", { name: new RegExp(tempTeamName) }).click();
+  await teamsRegion.getByRole("link", { name: "Edit team and members" }).click();
   await page.getByRole("button", { name: "Archive team" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Archive team" }).click();

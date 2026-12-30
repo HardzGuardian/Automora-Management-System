@@ -1,22 +1,37 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { buttonClass, inputClass } from "@/components/ui/styles";
 import { addCommentAction, uploadAttachmentAction } from "../tasks/collab-actions";
 
-export function UpdateForm({ tasks, initialTask, comment, attach }: {
+export function UpdateForm({ tasks, initialTask, comment, attach, today }: {
   tasks: { id: string; label: string }[];
   initialTask?: string;
   comment: boolean;
   attach: boolean;
+  today: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [lastSelection, setLastSelection] = useState(initialTask);
   const [task, setTask] = useState(initialTask ?? "");
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File>();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [pending, start] = useTransition();
+  // Preserve a draft while changing dates. Never silently move it to another task.
+  if (initialTask !== lastSelection) {
+    setLastSelection(initialTask);
+    if (initialTask && initialTask !== task) {
+      if (body.trim() || file) setError("You have a draft. Choose a different task below to move it.");
+      else {
+        setTask(initialTask);
+        setSuccess(false);
+        setError("");
+      }
+    }
+  }
   function clearFile() {
     setFile(undefined);
     if (input.current) input.current.value = "";
@@ -52,10 +67,12 @@ export function UpdateForm({ tasks, initialTask, comment, attach }: {
   return (
     <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); post(); }}
       onChange={() => { setSuccess(false); setError(""); }}>
+      <label className="grid min-w-0 gap-1.5 text-sm">Task
       <select required disabled={pending} aria-label="Task for update" className={inputClass + " min-w-0"} value={task} onChange={e => setTask(e.target.value)}>
         <option value="" disabled>Choose a task</option>
         {tasks.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
+      </label>
       {comment && <label className="grid gap-1.5 text-sm">Work report or comment
         <textarea rows={4} disabled={pending} className={inputClass + " resize-y font-normal"} maxLength={4000}
           placeholder="What did you finish? What’s next?" value={body} onChange={e => setBody(e.target.value)} />
@@ -81,7 +98,7 @@ export function UpdateForm({ tasks, initialTask, comment, attach }: {
       </div>
       <p className="text-xs text-muted">{attach && "Files up to 10 MB. "}Visible to everyone with task access.</p>
       {error && <p role="alert">{error}</p>}
-      {success && <p role="status" className="text-sm text-primary-ink">Update posted to the task.</p>}
+      {success && <p role="status" className="text-sm text-primary-ink">Update posted to the task. <Link className="underline" href={"/calendar?date=" + today + "#updates"}>View today’s updates</Link></p>}
     </form>
   );
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { LinkProgress } from "@/components/ui/link-progress";
+import { BrandMark } from "./brand-mark";
+
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -28,10 +31,8 @@ function bestChild(item: NavItem, pathname: string, params: URLSearchParams): st
   return best?.href ?? null;
 }
 
-function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavItem; pathname: string; params: URLSearchParams; collapsed: boolean; onNavigate?: () => void }) {
+function NavRow({ item, pathname, collapsed, onNavigate }: { item: NavItem; pathname: string; collapsed: boolean; onNavigate?: () => void }) {
   const active = isActive(item, pathname);
-  const kids = item.children ?? [];
-  const current = active ? bestChild(item, pathname, params) : null;
   return (
     <li>
       <Link
@@ -40,35 +41,17 @@ function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavIt
         aria-current={active ? "page" : undefined}
         title={collapsed ? item.label : undefined}
         className={cn(
-          "group flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+          "relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium has-[[data-pending]]:bg-white/15 has-[[data-pending]]:text-white",
           collapsed && "justify-center px-0",
-          active ? "bg-[#c4f2dd] text-[#133f34]" : "text-[#d1e3df] hover:bg-white/10 hover:text-white",
+          active ? "bg-[#3957d5] text-white shadow-sm" : "text-[#d3dced] hover:bg-white/10 hover:text-white",
         )}
       >
         <span className="inline-flex size-5 flex-none items-center justify-center">
-          <Icon name={item.icon} size={17} />
+          <Icon name={item.icon} size={19} />
         </span>
         <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
+        <LinkProgress />
       </Link>
-      {active && kids.length > 0 && !collapsed ? (
-        <ul className="m-0 mb-1 ml-[19px] mt-0.5 list-none border-l border-white/20 p-0 pl-3">
-          {kids.map((k) => (
-            <li key={k.href}>
-              <Link
-                href={k.href}
-                onClick={onNavigate}
-                aria-current={current === k.href ? "page" : undefined}
-                className={cn(
-                  "flex min-h-8 items-center gap-2 rounded-lg px-2 text-[13px] transition-colors",
-                  current === k.href ? "bg-white/10 font-semibold text-white" : "text-[#b2cbc5] hover:bg-white/10 hover:text-white",
-                )}
-              >
-                {k.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </li>
   );
 }
@@ -76,7 +59,7 @@ function NavRow({ item, pathname, params, collapsed, onNavigate }: { item: NavIt
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5" aria-label={collapsed ? "Automora" : undefined}>
-      <span aria-hidden="true" className="inline-flex size-9 flex-none items-center justify-center rounded-xl bg-[#94e7c1] text-[19px] font-bold text-[#123e33] shadow-[var(--elev-2)]">A</span>
+      <BrandMark />
       {collapsed ? null : <span className="text-[19px] font-semibold tracking-tight text-white">Automora</span>}
     </Link>
   );
@@ -97,6 +80,9 @@ function SidebarNav({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
+  // Keep primary destinations stationary while the current section changes.
+  const section = collapsed ? undefined : main.find(i => isActive(i, pathname) && i.children?.length);
+  const current = section ? bestChild(section, pathname, params) : null;
   const groups: { name: string; items: NavItem[] }[] = [];
   for (const item of main) {
     const name = item.group ?? "Workspace";
@@ -109,18 +95,38 @@ function SidebarNav({
       <div className="flex flex-col gap-4">
         {groups.map((g) => (
           <div key={g.name}>
-            {collapsed ? <div className="mx-3 mb-1 h-px bg-white/20" /> : <p className="m-0 mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98b9b2]">{g.name}</p>}
+            {collapsed ? <div className="mx-3 mb-1 h-px bg-white/20" /> : <p className="m-0 mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9caed1]">{g.name}</p>}
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {g.items.map((i) => (
-                <NavRow key={i.href} item={i} pathname={pathname} params={params} collapsed={collapsed} onNavigate={onNavigate} />
+                <NavRow key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} />
               ))}
             </ul>
           </div>
         ))}
+        {section && (
+          <div className="border-t border-white/15 pt-3">
+            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9caed1]">
+              {section.label} shortcuts
+            </p>
+            <ul className="flex list-none flex-col gap-0.5 p-0">
+              {section.children?.map(k => (
+                <li key={k.href}>
+                  <Link href={k.href} onClick={onNavigate} aria-current={current === k.href ? "page" : undefined}
+                    className={cn("relative flex min-h-9 items-center gap-2 rounded-lg px-3 text-[13px] hover:bg-white/10 hover:text-white",
+                      current === k.href ? "bg-white/10 font-semibold text-white" : "text-[#bccae3]")}>
+                    <Icon name={k.icon} size={15} />
+                    {k.label}
+                    <LinkProgress />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
       {settings ? (
         <ul className="m-0 list-none border-t border-white/15 p-0 pt-3">
-          <NavRow item={settings} pathname={pathname} params={params} collapsed={collapsed} onNavigate={onNavigate} />
+          <NavRow item={settings} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} />
         </ul>
       ) : null}
     </nav>
@@ -187,7 +193,7 @@ export function AppShell({
       {/* Desktop sidebar: 224px, or a 76px icon rail when collapsed */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col gap-7 overflow-y-auto bg-[#102f2c] p-3 pt-4 text-white lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col gap-7 overflow-y-auto bg-brand-deep p-3 pt-4 text-white lg:flex",
           collapsed ? "w-[76px]" : "w-[224px]",
         )}
       >
@@ -198,7 +204,7 @@ export function AppShell({
             onClick={toggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-pressed={collapsed}
-            className="flex size-8 items-center justify-center rounded-lg text-[#bdd6cf] hover:bg-white/10 hover:text-white"
+            className="flex size-8 items-center justify-center rounded-lg text-[#c4d1ee] hover:bg-white/10 hover:text-white"
           >
             <Icon name="panel" size={17} />
           </button>
@@ -210,7 +216,7 @@ export function AppShell({
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-[#102f2c] p-3 text-white">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-brand-deep p-3 text-white">
             <div className="flex min-h-11 items-center justify-between px-1">
               <Brand collapsed={false} />
               <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="flex size-10 items-center justify-center rounded-lg hover:bg-white/10">
@@ -234,18 +240,21 @@ export function AppShell({
             <Icon name="panel" />
           </button>
 
-          <form action="/search" role="search" className="relative hidden w-full max-w-md sm:block">
+          <Link href="/search" aria-label="Search workspace" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-background sm:hidden">
+            <Icon name="search" size={20} />
+          </Link>
+          <form action="/search" role="search" className="relative hidden min-w-0 flex-1 max-w-lg sm:block">
             <Icon name="search" size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
               name="q"
               type="search"
               aria-label="Search"
               placeholder="Search projects, tasks, documents..."
-              className="h-10 w-full rounded-lg border border-transparent bg-background pl-10 pr-4 text-sm placeholder:text-muted focus:border-primary focus:bg-surface"
+              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-4 text-sm placeholder:text-muted focus:border-primary focus:bg-surface"
             />
           </form>
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {quickTask && pathname !== "/tasks" ? <QuickTaskButton actions={quickTask} /> : null}
             <Link href="/notifications" className="relative flex size-10 items-center justify-center rounded-full text-body hover:bg-background">
               <Icon name="bell" size={19} />
@@ -256,19 +265,22 @@ export function AppShell({
                 </span>
               ) : null}
             </Link>
-            <Link href="/profile" title={user.name} className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-background">
+            <Link href="/profile" title={user.name} className="flex items-center gap-2.5 rounded-xl p-1 md:pr-3 hover:bg-background">
               <span
                 aria-hidden="true"
                 data-initial={user.name.slice(0, 1).toUpperCase()}
-                className="inline-flex size-8 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-white before:content-[attr(data-initial)]"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-ink before:content-[attr(data-initial)]"
               />
               <span className="sr-only">My account: </span>
-              <span className="max-w-[140px] truncate text-sm font-medium text-foreground max-md:sr-only">{user.name}</span>
+              <span className="flex max-w-[148px] flex-col max-md:sr-only">
+                <span className="truncate text-sm font-semibold text-foreground">{user.name}</span>
+                <span aria-hidden="true" className="truncate text-xs text-muted">{user.roles.join(", ")}</span>
+              </span>
             </Link>
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-3 pb-10 pt-6 sm:px-6 xl:px-8">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-6 sm:pt-6 xl:px-8">
           <div className="mx-auto w-full max-w-[1320px]">{children}</div>
         </main>
       </div>

@@ -108,16 +108,16 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         {rows.length === 0 ? (
           <p className="rounded-2xl border border-border bg-surface px-6 py-10 text-center text-sm text-muted">{sp.q || status ? "No employees match." : "No employees yet."}</p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--elev-1)]">
             {rows.map((e) => {
               const w = work.get(e.id) ?? { teams: [], openTasks: 0, totalTasks: 0 };
               const teamLine = w.teams.length === 0 ? "No team yet" : w.teams.map((t) => t.team + (t.role === "lead" ? " (lead)" : "")).join(", ");
               return (
-                <li key={e.id} className="flex items-start gap-2 pr-4 overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-primary/40">
+                <li key={e.id} className="flex items-center gap-2 pr-4 min-w-0 bg-surface transition-colors hover:bg-primary-soft/50">
                   <div className="relative min-w-0 flex-1">
-                    <div className="relative grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto_auto] items-start gap-x-4 gap-y-1 py-[18px] pl-6 max-md:grid-cols-[minmax(0,1fr)_auto_auto] pr-5 hover:bg-primary-soft">
+                    <div className="relative grid grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto_auto] items-center gap-x-3 gap-y-1 py-4 pl-4 max-md:grid-cols-[minmax(0,1fr)_auto] pr-1 sm:pr-4 hover:bg-primary-soft/50">
                       <span className="min-w-0">
-                        <span className="block font-semibold text-foreground"><Link href={`/employees/${e.id}`} className="after:absolute after:inset-0 hover:underline">{e.fullName}</Link></span>
+                        <span className="block break-words font-semibold text-foreground"><Link href={`/employees/${e.id}`} className="after:absolute after:inset-0 hover:underline">{e.fullName}</Link></span>
                         <span className="mt-0.5 block truncate text-xs text-muted">{e.workEmail}</span>
                       </span>
                       <span className="min-w-0 text-body max-md:hidden">{e.employmentType === "Internship" ? "Internship" : e.designation ?? "—"}</span>
@@ -127,7 +127,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                     </div>
                   </div>
                   {canEdit ? (
-                    <Link href={`/employees/${e.id}/edit`} aria-label={`Edit ${e.fullName}`} className={buttonClass("secondary", "mt-3 min-h-9 px-3 text-xs")}>
+                    <Link href={`/employees/${e.id}/edit`} aria-label={`Edit ${e.fullName}`} className={buttonClass("secondary", "min-h-9 px-3 text-xs")}>
                       Edit
                     </Link>
                   ) : null}

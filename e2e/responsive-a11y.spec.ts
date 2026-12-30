@@ -53,7 +53,7 @@ test.describe("accessibility (axe, WCAG 2.1 A/AA)", () => {
 
   test("employee screens have no serious or critical violations", async ({ page }) => {
     await login(page, EMPLOYEE);
-    for (const url of COMMON_ROUTES) await scan(page, url);
+    for (const url of [...COMMON_ROUTES, "/calendar"]) await scan(page, url);
   });
 
   test("login page is accessible", async ({ page }) => {
