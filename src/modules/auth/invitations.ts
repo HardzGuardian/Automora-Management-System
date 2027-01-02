@@ -36,7 +36,7 @@ const acceptUrlFor = (token: string) => `${env.APP_URL}/accept-invite?token=${to
 async function deliver(actorCompanyId: string, to: string, acceptUrl: string): Promise<void> {
   try {
     const [c] = await db.select({ name: companies.displayName }).from(companies).where(eq(companies.id, actorCompanyId));
-    await sendEmail(inviteEmail(to, c?.name ?? "Automora", acceptUrl));
+    await sendEmail({ ...inviteEmail(to, c?.name ?? "Automora", acceptUrl), companyId: actorCompanyId });
   } catch {
     // A mail failure never fails the invitation; the admin can resend or copy the link.
   }

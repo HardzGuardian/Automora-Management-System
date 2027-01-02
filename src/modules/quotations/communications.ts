@@ -171,6 +171,7 @@ async function executeEmailSend(
 
   try {
     const sent = await sendEmail({
+      companyId: actor.companyId,
       to: input.to,
       subject: input.subject,
       text: textBody,

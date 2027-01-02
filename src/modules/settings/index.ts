@@ -14,3 +14,5 @@ export {
   type CompanyProfileInput,
   type Preferences,
 } from "./service";
+
+export { storeProvider } from "./mail";

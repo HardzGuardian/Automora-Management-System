@@ -1,4 +1,4 @@
-export { calendarWork, canAccessCalendarUpdateFile, postCalendarUpdate, type CalendarUpdateRow } from "./calendar";
+export { calendarRevision, calendarWork, canAccessCalendarUpdateFile, postCalendarUpdate, type CalendarUpdateRow } from "./calendar";
 export { archiveTask, createTask, getTask, logActualHours, unarchiveTask, updateTask } from "./service";
 export { logTaskActivity } from "./core";
 export { assignTask, reassignTask, setTaskAssignee, unassignTask } from "./assignees";

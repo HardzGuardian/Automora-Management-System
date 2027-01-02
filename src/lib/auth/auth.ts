@@ -27,7 +27,10 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60, // single-use (token is deleted on use), 1 hour
     sendResetPassword: async ({ user: u, url }) => {
       // Not awaited and errors swallowed so response time/shape never reveals whether the email exists.
-      void sendEmail(resetPasswordEmail(u.email, url)).catch(() => undefined);
+      void db.select({ companyId: user.companyId }).from(user).where(eq(user.id, u.id))
+        .then(async ([account]) => {
+          if (account) await sendEmail({ ...resetPasswordEmail(u.email, url), companyId: account.companyId });
+        }).catch(() => undefined);
     },
   },
   user: {

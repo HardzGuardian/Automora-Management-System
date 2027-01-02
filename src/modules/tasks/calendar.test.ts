@@ -6,7 +6,8 @@ import { loadActor } from "@/lib/auth/load-actor";
 import { todayInTz } from "@/lib/dates";
 import { ALL_PERMISSION_KEYS, SYSTEM_ROLES } from "@/lib/permissions";
 import { createCompany, createEmployee, createUser, grantPermissions } from "@/test/factories";
-import { calendarWork, canAccessCalendarUpdateFile, postCalendarUpdate } from "./calendar";
+import { createTask } from "./service";
+import { calendarRevision, calendarWork, canAccessCalendarUpdateFile, postCalendarUpdate } from "./calendar";
 
 async function setupCalendarWorld() {
   const company = await createCompany();
@@ -34,6 +35,18 @@ async function setupCalendarWorld() {
 }
 
 describe("custom calendar updates", () => {
+  it("shows an undated assignment only to its assignee and changes their revision", async () => {
+    const { admin, emp1, emp2 } = await setupCalendarWorld();
+    const before = await calendarRevision(emp1);
+    const other = await calendarRevision(emp2);
+    await createTask(admin, { title: "Weekly report", assigneeIds: [emp1.employeeId!] });
+    const today = todayInTz(emp1.timezone);
+    expect(await calendarRevision(emp1)).not.toBe(before);
+    expect(await calendarRevision(emp2)).toBe(other);
+    expect((await calendarWork(emp1, today.slice(0,7))).work).toMatchObject([{ assignedDay: today, due: null }]);
+    expect((await calendarWork(emp2, today.slice(0,7))).work).toEqual([]);
+  });
+
   it("lets an employee post a custom update with text and optional file without selecting a project/task", async () => {
     const { admin, emp1, emp2 } = await setupCalendarWorld();
     const month = todayInTz(emp1.timezone).slice(0, 7);

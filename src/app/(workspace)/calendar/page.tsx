@@ -7,7 +7,8 @@ import { can } from "@/lib/permissions";
 import { Icon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { addDays, isOverdue, todayInTz } from "@/lib/dates";
-import { calendarWork } from "@/modules/tasks";
+import { calendarRevision, calendarWork } from "@/modules/tasks";
+import { LiveCalendar } from "./live";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { buttonClass } from "@/components/ui/styles";
 import { UpdateForm } from "./update-form";
@@ -36,6 +37,7 @@ export default async function CalendarPage({ searchParams }: {
     const last = new Date(Date.UTC(year, m + delta, 0)).getUTCDate();
     return new Date(Date.UTC(year, m - 1 + delta, Math.min(last, Number(day.slice(-2))))).toISOString().slice(0, 10);
   };
+  const revision = await calendarRevision(actor);
   const { work, deadlines, updates } = await calendarWork(actor, month);
   const agenda = sp.mode === "agenda";
   const all = sp.view === "all";
@@ -48,7 +50,7 @@ export default async function CalendarPage({ searchParams }: {
   const late = (t: typeof work[number]) => isOverdue({ dueDate: t.due, status: t.status, archivedAt: null }, today);
   const days = Array.from({ length }, (_, i) => {
     const date = month + "-" + pad(i + 1);
-    const tasks = work.filter(t => t.completedDay === date || t.due === date || t.start === date || (t.start && t.due && t.start < date && date < t.due));
+    const tasks = work.filter(t => t.assignedDay === date || t.completedDay === date || t.due === date || t.start === date || (t.start && t.due && t.start < date && date < t.due));
     const projects = deadlines.filter(p => p.due === date);
     const posts = updates.filter(u => u.date === date);
     const entries = [
@@ -56,7 +58,7 @@ export default async function CalendarPage({ searchParams }: {
       ...tasks.map(t => ({
         href: `/tasks/${t.id}`,
         title: (t.completedDay === date ? "✓ " : "") + t.title,
-        type: t.completedDay === date ? "Completed" : t.due === date ? "Task due" : t.start === date ? "Starts" : "Task",
+        type: t.completedDay === date ? "Completed" : t.due === date ? "Task due" : t.assignedDay === date ? "Assigned" : t.start === date ? "Starts" : "Task",
         style: t.completedDay === date ? "bg-success-soft text-success" : late(t) ? "bg-danger-soft text-danger" : "bg-primary-soft text-primary-ink",
       })),
     ];
@@ -76,6 +78,7 @@ export default async function CalendarPage({ searchParams }: {
   const arrow = "inline-flex size-9 items-center justify-center rounded-lg border border-border bg-surface text-body hover:bg-background";
   return (
     <div className="@container flex min-w-0 flex-col gap-4">
+      <LiveCalendar revision={revision} />
       <ControlPanel crumbs={[{ label: "Work calendar" }]}
         description={<>{admin ? "Company schedule" : "My schedule"} · {dateTitle(today, { weekday: "long", day: "numeric", month: "long" })} · {actor.timezone}</>}
         actions={(comment || attach) && <Link href="#report" className={buttonClass("primary")}>

@@ -42,6 +42,7 @@ export async function processPendingNotificationEmails(limit = 50, companyId?: s
     const link = href ? new URL(href, env.APP_URL).toString() : null;
     try {
       await sendEmail({
+        companyId: row.companyId,
         to: email,
         subject: row.title,
         text: `${row.title}\n\n${row.body ? `${row.body}\n\n` : ""}${link ? `Open in Automora: ${link}\n` : ""}`,

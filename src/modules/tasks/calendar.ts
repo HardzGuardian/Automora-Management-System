@@ -22,6 +22,18 @@ export type CalendarUpdateRow = {
   at: Date;
 };
 
+export async function calendarRevision(actor: Actor) {
+  if (!canUseCalendar(actor)) throw new DomainError("FORBIDDEN", "Calendar access denied");
+  const admin = actor.roles.includes("Super Admin");
+  const [row] = await db.select({
+    version: sql<string>`concat_ws('|', count(*), max(${tasks.updatedAt}), max(${taskAssignees.assignedAt}))`,
+  }).from(tasks)
+    .leftJoin(taskAssignees, and(eq(taskAssignees.taskId, tasks.id), eq(taskAssignees.companyId, tasks.companyId)))
+    .where(and(taskScope(actor), isNull(tasks.archivedAt),
+      admin ? undefined : eq(taskAssignees.employeeId, actor.employeeId!)));
+  return row.version;
+}
+
 export async function calendarWork(actor: Actor, month: string) {
   if (!canUseCalendar(actor)) throw new DomainError("FORBIDDEN", "Calendar access requires an employee or administrator account.");
   const isAdmin = actor.roles.includes("Super Admin");
@@ -53,6 +65,9 @@ export async function calendarWork(actor: Actor, month: string) {
         completedDay: localDate(sql`${tasks.completedAt}`),
         completedBy: user.name,
         start: tasks.startDate,
+        assignedDay: localDate(sql`(select max(${taskAssignees.assignedAt}) from ${taskAssignees}
+          where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.companyId} = ${actor.companyId}
+          ${isAdmin ? sql`` : sql`and ${taskAssignees.employeeId} = ${actor.employeeId}`})`),
         due: tasks.dueDate,
         project: projects.name,
         people: sql<string | null>`(select string_agg(distinct ${employees.fullName}, ', ')
