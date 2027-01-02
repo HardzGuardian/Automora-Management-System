@@ -1,3 +1,4 @@
+import { whatsAppConfig } from "@/modules/settings";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -119,7 +120,7 @@ export default async function QuotationDetailPage({
     { key: "activity", label: "Activity", href: `/quotations/${id}?tab=activity`, active: tab === "activity" },
   ];
 
-  const whatsappConfigured = isWhatsAppConfigured();
+  const whatsappConfigured = isWhatsAppConfigured(await whatsAppConfig(actor.companyId));
 
   return (
     <FormView

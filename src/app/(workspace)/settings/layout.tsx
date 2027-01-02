@@ -13,6 +13,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   const security = can(actor, "audit.read");
   if (!settings && !roles && !users && !security) notFound();
   const tabs = [
+    actor.roles.includes("Super Admin") && { href: "/settings/whatsapp", label: "WhatsApp API" },
     actor.roles.includes("Super Admin") && { href: "/settings/integrations", label: "Email providers" },
     settings && { href: "/settings/company", label: "Company" },
     users && { href: "/settings/users", label: "Users" },

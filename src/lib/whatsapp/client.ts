@@ -16,8 +16,10 @@ export type WhatsAppSendResult = {
   status: "sent";
 };
 
-export function isWhatsAppConfigured(): boolean {
-  return Boolean(env.WHATSAPP_PHONE_NUMBER_ID?.trim() && env.WHATSAPP_ACCESS_TOKEN?.trim());
+type Credentials = { phoneId: string; token: string; version: string };
+
+export function isWhatsAppConfigured(config: Credentials): boolean {
+  return Boolean(config.phoneId && config.token);
 }
 
 /** Normalizes a phone number to digits-only international format expected by Meta Cloud API. */
@@ -29,17 +31,15 @@ function normalizeRecipient(phone: string): string {
  * Official Meta WhatsApp Cloud API transport.
  * Never simulates delivery: fails explicitly when credentials are missing or Meta rejects the call.
  */
-export async function sendWhatsAppMessage(input: WhatsAppSendInput): Promise<WhatsAppSendResult> {
-  if (!isWhatsAppConfigured()) {
+export async function sendWhatsAppMessage(input: WhatsAppSendInput, config: Credentials): Promise<WhatsAppSendResult> {
+  if (!isWhatsAppConfigured(config)) {
     throw new DomainError(
       "CONFLICT",
-      "WhatsApp Cloud API is not configured. Set WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN on the server.",
+      "WhatsApp Cloud API is not configured. Ask an administrator to configure Settings > WhatsApp API.",
     );
   }
 
-  const phoneId = env.WHATSAPP_PHONE_NUMBER_ID!.trim();
-  const token = env.WHATSAPP_ACCESS_TOKEN!.trim();
-  const version = env.WHATSAPP_API_VERSION || "v21.0";
+  const { phoneId, token, version } = config;
   const endpoint = `https://graph.facebook.com/${encodeURIComponent(version)}/${encodeURIComponent(phoneId)}/messages`;
 
   const payload = input.templateName
@@ -94,8 +94,7 @@ export async function sendWhatsAppMessage(input: WhatsAppSendInput): Promise<Wha
   return { providerMessageId: messageId, status: "sent" };
 }
 
-export function verifyWhatsAppWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = env.WHATSAPP_APP_SECRET;
+export function verifyWhatsAppWebhookSignature(rawBody: string, signatureHeader: string | null, secret = env.WHATSAPP_APP_SECRET): boolean {
   if (!secret || !signatureHeader) return false;
   const expected = `sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`;
   const a = Buffer.from(expected);

@@ -1,11 +1,10 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { sealSecret, openSecret } from "@/lib/integration-secret";
 import { and, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { db } from "@/db";
 import { companySettings } from "@/db/schema";
-import { env } from "@/lib/env";
 
 export const providerKey = "mail.provider.v1";
 export const providerSchema = z.object({
@@ -27,22 +26,12 @@ export function mailTransport(config: Config) {
   });
 }
 
-function key(company: string) {
-  return Buffer.from(hkdfSync("sha256", env.BETTER_AUTH_SECRET, company, providerKey, 32));
-}
-
 export function seal(company: string, value: Config) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key(company), iv);
-  const data = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64");
+  return sealSecret(company, providerKey, value);
 }
 
 export function openProvider(company: string, value: string) {
-  const data = Buffer.from(value, "base64");
-  const cipher = createDecipheriv("aes-256-gcm", key(company), data.subarray(0, 12));
-  cipher.setAuthTag(data.subarray(12, 28));
-  return providerSchema.parse(JSON.parse(Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString()));
+  return providerSchema.parse(openSecret(company, providerKey, value));
 }
 
 export async function readProvider(company: string) {

@@ -11,7 +11,7 @@ import { beginIdempotentOperation, completeIdempotentOperation } from "@/lib/ide
 import { requirePermission } from "@/lib/permissions";
 import { isWhatsAppConfigured, sendWhatsAppMessage } from "@/lib/whatsapp/client";
 import { audit } from "@/modules/audit";
-import { getQuotationDefaults } from "@/modules/settings";
+import { getQuotationDefaults, whatsAppConfig } from "@/modules/settings";
 import { escapeHtml } from "./html";
 import { findStoredFileById, loadStoredPdf, renderHtmlToPdfBuffer, storeQuotationPdf } from "./pdf";
 import { sendEmailSchema, sendWhatsAppSchema } from "./schemas";
@@ -261,10 +261,10 @@ export async function sendQuotationWhatsApp(
   requirePermission(actor, "quotation.send");
   const input = sendWhatsAppSchema.parse(rawInput);
 
-  if (!isWhatsAppConfigured()) {
+  if (!isWhatsAppConfigured(await whatsAppConfig(actor.companyId))) {
     throw new DomainError(
       "CONFLICT",
-      "WhatsApp Cloud API is not configured. Set WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN.",
+      "WhatsApp Cloud API is not configured. Ask an administrator to configure Settings > WhatsApp API.",
     );
   }
 
@@ -277,7 +277,7 @@ export async function sendQuotationWhatsApp(
       to: input.to,
       message: fullMessage,
       templateName: input.templateName,
-    });
+    }, await whatsAppConfig(actor.companyId));
 
     const commId = await withTransaction(async (tx) => {
       const [comm] = await tx
@@ -358,11 +358,12 @@ export async function updateWhatsAppWebhookStatus(
   providerMessageId: string,
   status: "sent" | "delivered" | "read" | "failed",
   errorMessage?: string | null,
+  companyId?: string,
 ): Promise<boolean> {
   const [existing] = await db
     .select({ id: quotationCommunications.id })
     .from(quotationCommunications)
-    .where(and(eq(quotationCommunications.channel, "whatsapp"), eq(quotationCommunications.providerMessageId, providerMessageId)))
+    .where(and(companyId ? eq(quotationCommunications.companyId, companyId) : undefined, eq(quotationCommunications.channel, "whatsapp"), eq(quotationCommunications.providerMessageId, providerMessageId)))
     .limit(1);
   if (!existing) return false;
   await db

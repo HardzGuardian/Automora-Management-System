@@ -148,8 +148,7 @@ export function SendWhatsAppPanel({
 
       {!whatsappConfigured ? (
         <Alert tone="warning">
-          WhatsApp Cloud API is <strong>Not Configured</strong>. Set <code>WHATSAPP_PHONE_NUMBER_ID</code> and{" "}
-          <code>WHATSAPP_ACCESS_TOKEN</code> (and optionally <code>WHATSAPP_APP_SECRET</code> / <code>WHATSAPP_VERIFY_TOKEN</code>) in the server environment to enable official WhatsApp sending.
+          Ask a Super Admin to connect WhatsApp in Settings → WhatsApp API.
         </Alert>
       ) : (
         <form action={action} className="flex flex-col gap-3">

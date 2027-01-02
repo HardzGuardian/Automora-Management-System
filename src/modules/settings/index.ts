@@ -16,3 +16,4 @@ export {
 } from "./service";
 
 export { storeProvider } from "./mail";
+export { manageWhatsApp, savedWhatsApp, whatsAppConfig } from "./whatsapp";
