@@ -134,22 +134,34 @@ export default async function CalendarPage({ searchParams }: {
                 const active = d.date === day;
                 return (
                   <div key={d.date}
-                    className={cn("relative min-h-14 min-w-0 p-1 text-center hover:bg-primary-soft @min-[510px]/month:min-h-24 @min-[510px]/month:p-1.5 @min-[510px]/month:text-left",
-                      active ? "bg-primary-soft/60 ring-2 ring-inset ring-primary" : i % 7 > 4 ? "bg-[#f9faff]" : "bg-surface")}>
+                    className={cn("relative min-h-14 min-w-0 p-1 text-center @min-[510px]/month:h-[120px] @min-[510px]/month:p-2 @min-[510px]/month:text-left",
+                      active ? "bg-primary-soft/40 ring-1 ring-inset ring-primary/40" : i % 7 > 4 ? "bg-[#f9faff] hover:bg-primary-soft/40" : "bg-surface hover:bg-primary-soft/40")}>
                     <Link href={href(d.date) + "#schedule"} aria-current={active ? "date" : undefined} className="after:absolute after:inset-0">
-                    <span className={cn("inline-flex size-6 items-center justify-center rounded-full font-semibold", d.date === today && "bg-primary text-white")}>{i - offset + 1}</span>
+                    <span className={cn("inline-flex size-6 items-center justify-center rounded-full font-semibold", active ? "bg-primary text-white" : d.date === today && "text-primary ring-1 ring-inset ring-primary")}>{i - offset + 1}</span>
                     <span className="sr-only"> {dateTitle(d.date, { month: "long", year: "numeric" })}, {formatCount(d.tasks.length, "task")}, {formatCount(d.projects.length, "project deadline")}, {formatCount(d.posts.length, "update")}</span>
                     </Link>
-                    <span className="mt-1 flex justify-center gap-1 @min-[510px]/month:hidden">
+                    <span className="pointer-events-none mt-1 flex items-center justify-center gap-1 @min-[510px]/month:hidden">
                       {!!d.tasks.length && <span className="text-[10px] font-semibold text-primary">{d.tasks.length}</span>}
                       {!!d.projects.length && <i className="size-1.5 rounded-full bg-emerald-600" />}
                       {!!d.posts.length && <i className="size-1.5 rounded-full bg-amber-600" />}
                     </span>
-                    <span className="hidden @min-[510px]/month:block">
-                      {d.entries.slice(0, 2).map((e, j) => <Link href={e.href} key={j} title={e.type + " · " + e.title} className={cn("relative mt-1 line-clamp-2 rounded px-1 py-1 text-[11px] font-medium hover:underline [overflow-wrap:anywhere]", e.style)}>{e.title}</Link>)}
-                      {d.entries.length > 2 && <span className="block text-muted">+{d.entries.length - 2} more</span>}
-                      {!!d.posts.length && <span className="mt-1 block truncate text-amber-800">{formatCount(d.posts.length, "update")}</span>}
-                    </span>
+                    <div className="mt-1 hidden min-w-0 space-y-1 @min-[510px]/month:block">
+                      {d.entries.slice(0, 2).map(e => (
+                        <Link key={e.href} href={e.href}
+                          className={cn("relative block truncate rounded-md border-l-[3px] px-1.5 py-1 text-xs font-medium leading-4 hover:underline focus-visible:z-10",
+                            e.style, "border-current")}>
+                          <span className="sr-only">{e.type} · </span>{e.title}
+                        </Link>
+                      ))}
+                      {(d.entries.length > 2 || !!d.posts.length) && (
+                        <Link href={href(d.date) + "#schedule"} className="relative flex items-center justify-between gap-1 whitespace-nowrap text-[11px] font-medium leading-4 text-muted hover:underline">
+                          {d.entries.length > 2 && <span>+{d.entries.length - 2}<span className="hidden @min-[700px]/month:inline"> more</span></span>}
+                          {!!d.posts.length && <span className="ml-auto flex items-center gap-1 text-amber-800">
+                            <i className="size-1.5 rounded-full bg-amber-600" />{d.posts.length}<span className="sr-only">updates</span>
+                          </span>}
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 );
               })}

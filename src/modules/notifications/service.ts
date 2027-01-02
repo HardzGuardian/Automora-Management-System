@@ -42,7 +42,9 @@ export function hrefFor(entityType: string | null, entityId: string | null): str
  * double clicks and re-run reminder jobs never duplicate. Finance events reach only users with
  * finance.notifications.receive. Banned or unknown users are skipped.
  */
-export async function deliver(event: NotifyEvent): Promise<void> {
+type Schedule = (job: () => Promise<void>) => void;
+
+export async function deliver(event: NotifyEvent, schedule?: Schedule): Promise<void> {
   const ids = [...new Set(event.userIds)];
   if (ids.length === 0) return;
 
@@ -63,14 +65,14 @@ export async function deliver(event: NotifyEvent): Promise<void> {
   }
 
   for (const r of recipients) {
-    await db.transaction(async (tx) => {
+    const inserted = await db.transaction(async (tx) => {
       const claimed = await tx
         .insert(notificationEvents)
         .values({ companyId: r.companyId, eventKey: event.eventKey, userId: r.id })
         .onConflictDoNothing()
         .returning({ id: notificationEvents.id });
       if (claimed.length === 0) return; // already delivered
-      await tx.insert(notifications).values({
+      const [row] = await tx.insert(notifications).values({
         companyId: r.companyId,
         userId: r.id,
         type: event.type,
@@ -80,14 +82,22 @@ export async function deliver(event: NotifyEvent): Promise<void> {
         entityId: event.entity.id,
         emailStatus: event.type.startsWith("task.") || event.type.startsWith("project.") ? "pending" : null,
         createdAt: sql`clock_timestamp()`,
-      });
+      }).returning({ id: notifications.id });
+      return row;
     });
+    // Only dispatch the newly committed assignment. The scheduled worker handles retries.
+    if (inserted && event.type === "task.assigned" && schedule) {
+      schedule(async () => {
+        const { processPendingNotificationEmails } = await import("./email");
+        await processPendingNotificationEmails(1, r.companyId, inserted.id);
+      });
+    }
   }
 }
 
 /** Connects this module to the shared notify port (called once at server start). */
-export function registerNotifier(): void {
-  setNotifier(deliver);
+export function registerNotifier(schedule?: Schedule): void {
+  setNotifier(event => deliver(event, schedule));
 }
 
 const listSchema = z.object({

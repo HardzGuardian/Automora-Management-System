@@ -31,6 +31,25 @@ describe("notification email queue", () => {
     expect(rows.map((r) => r.emailStatus).sort()).toEqual(["sent", "sent", null].sort());
   });
 
+  it("dispatches only the new assignment after commit and ignores duplicate events", async () => {
+    const company = await createCompany();
+    const recipient = await createUser(company.id);
+    const jobs: Array<() => Promise<void>> = [];
+    const schedule = (job: () => Promise<void>) => { jobs.push(job); };
+    const event = { type: "task.assigned", userIds: [recipient.id], entity: { type: "task", id: "11111111-1111-4111-8111-111111111111" }, eventKey: "assignment", title: "New assignment" };
+    await deliver({ ...event, eventKey: "older", title: "Older notification" });
+    await deliver(event, schedule);
+    await deliver(event, schedule);
+    expect(jobs).toHaveLength(1);
+    expect(send).not.toHaveBeenCalled();
+    await Promise.all([jobs[0](), jobs[0]()]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ subject: event.title, companyId: company.id }));
+    const rows = await db.select().from(notifications).where(eq(notifications.userId, recipient.id));
+    expect(rows.find(row => row.title === event.title)?.emailStatus).toBe("sent");
+    expect(rows.find(row => row.title !== event.title)?.emailStatus).toBe("pending");
+  });
+
   it("retains failed mail for retry without losing the in-app notification", async () => {
     const company = await createCompany();
     const recipient = await createUser(company.id);

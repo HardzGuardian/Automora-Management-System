@@ -18,7 +18,8 @@ export async function register(): Promise<void> {
   }
 
   const { registerNotifier } = await import("@/modules/notifications");
-  registerNotifier();
+  const { after } = await import("next/server");
+  registerNotifier(after);
 
   // Denied permission checks are recorded for the Security page (throttled, never blocks a request).
   const { registerDenialReporter } = await import("@/lib/permissions");

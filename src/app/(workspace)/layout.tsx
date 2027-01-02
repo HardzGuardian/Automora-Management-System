@@ -8,7 +8,12 @@ import { readFlash } from "@/lib/flash";
 import { createQuickTaskAction, loadQuickTaskOptions } from "./quick-task-actions";
 import { requireActor } from "@/lib/auth/require-actor";
 import { getSession } from "@/lib/auth/session";
-import { unreadCount } from "@/modules/notifications";
+import { after } from "next/server";
+import { registerNotifier, unreadCount } from "@/modules/notifications";
+
+// Hot reload can replace the notifier without rerunning startup instrumentation.
+// eslint-disable-next-line no-restricted-properties -- Next.js build mode
+if (process.env.NODE_ENV === "development") registerNotifier(after);
 
 export default async function WorkspaceLayout({ children, modal }: { children: ReactNode; modal: ReactNode }) {
   const [actor, session, flash] = await Promise.all([requireActor(), getSession(), readFlash()]);

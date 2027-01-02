@@ -9,7 +9,7 @@ import { hrefFor } from "./service";
 export type EmailDeliveryResult = { queued: number; sent: number; skipped: number; failures: { notificationId: string; message: string }[] };
 
 /** Delivers queued task/project mail. Claims each row before SMTP so concurrent workers do not send it twice. */
-export async function processPendingNotificationEmails(limit = 50, companyId?: string): Promise<EmailDeliveryResult> {
+export async function processPendingNotificationEmails(limit = 50, companyId?: string, notificationId?: string): Promise<EmailDeliveryResult> {
   const now = new Date();
   const retryAt = new Date(now.getTime() - 5 * 60_000);
   const staleAt = new Date(now.getTime() - 10 * 60_000);
@@ -22,7 +22,7 @@ export async function processPendingNotificationEmails(limit = 50, companyId?: s
     .select({ notification: notifications, email: user.email, banned: user.banned })
     .from(notifications)
     .innerJoin(user, eq(user.id, notifications.userId))
-    .where(and(companyId ? eq(notifications.companyId, companyId) : undefined, eligible))
+    .where(and(companyId ? eq(notifications.companyId, companyId) : undefined, notificationId ? eq(notifications.id, notificationId) : undefined, eligible))
     .orderBy(asc(notifications.createdAt), asc(notifications.id))
     .limit(Math.min(Math.max(limit, 1), 100));
   const result: EmailDeliveryResult = { queued: rows.length, sent: 0, skipped: 0, failures: [] };
